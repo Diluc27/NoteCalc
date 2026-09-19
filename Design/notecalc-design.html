@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoteCalc — Product Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root, html[data-theme="light"]{
+    --bg:#F1F2EC; --surface:#FFFFFF; --surface-2:#E8E9E1;
+    --text:#23241F; --text-2:#6E7066;
+    --accent:#2E5C51; --accent-2:#DCE8E2; --accent-contrast:#FFFFFF;
+    --border:#DEDFD5; --danger:#B3492F; --danger-2:#F3E1DA;
+    --shadow-rgb:46,60,51;
+  }
+  html[data-theme="dark"]{
+    --bg:#1B1A16; --surface:#242320; --surface-2:#2C2B26;
+    --text:#ECEAE1; --text-2:#A7A497;
+    --accent:#6FC2AA; --accent-2:#23332C; --accent-contrast:#12211C;
+    --border:#3A3833; --danger:#E08767; --danger-2:#3A241D;
+    --shadow-rgb:0,0,0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:'IBM Plex Sans', system-ui, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    transition:background .25s ease, color .25s ease;
+  }
+  .mono{ font-family:'IBM Plex Mono', monospace; font-variant-numeric:tabular-nums; }
+  .display{ font-family:'Space Grotesk', sans-serif; }
+  ::-webkit-scrollbar{ width:0; height:0; }
+  a{ color:inherit; }
+  button{ font:inherit; }
+  :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+  .page{ max-width:1180px; margin:0 auto; padding:40px 24px 80px; }
+
+  /* ---------- Chrome ---------- */
+  .chrome-top{ display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .wordmark{ font-family:'Space Grotesk'; font-weight:700; font-size:23px; letter-spacing:-0.01em; }
+  .chrome-sub{ color:var(--text-2); font-size:14.5px; margin:6px 0 0; max-width:46ch; }
+
+  .theme-toggle{
+    display:flex; align-items:center; gap:8px; padding:8px 14px;
+    border-radius:999px; border:1px solid var(--border); background:var(--surface);
+    color:var(--text-2); cursor:pointer; font-family:'Space Grotesk'; font-weight:600; font-size:13px;
+    transition:.18s ease;
+  }
+  .theme-toggle:hover{ border-color:var(--accent); color:var(--text); }
+  .theme-toggle svg{ width:15px; height:15px; }
+
+  .demo-card{
+    margin-top:22px; background:var(--surface); border:1px solid var(--border);
+    border-radius:16px; padding:16px 18px; max-width:440px;
+  }
+  .demo-caption{ font-size:12.5px; color:var(--text-2); margin:0 0 10px; }
+  .demo-line{ display:flex; align-items:baseline; justify-content:space-between; min-height:26px; border-bottom:none; padding:0; }
+  .demo-text{ display:flex; align-items:center; gap:7px; font-size:16px; }
+  .caret{ display:inline-block; width:2px; margin-left:1px; background:var(--accent); animation:blink 1s step-end infinite; }
+  .demo-num{ font-size:16px; font-weight:600; color:var(--accent); opacity:0; transition:opacity .25s ease; }
+  .demo-num.show{ opacity:1; }
+  @keyframes blink{ 50%{ opacity:0; } }
+  @keyframes pop{ 0%{ transform:scale(.4); opacity:0; } 65%{ transform:scale(1.18); opacity:1; } 100%{ transform:scale(1); } }
+  .pop{ animation:pop .38s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes flash{ 0%{ background:var(--accent-2); } 100%{ background:transparent; } }
+  .flash{ animation:flash .9s ease; border-radius:8px; }
+
+  .tabs{ display:flex; gap:8px; overflow-x:auto; margin-top:24px; padding-bottom:6px; }
+  .tab{
+    padding:9px 16px; border-radius:999px; border:1px solid var(--border);
+    background:var(--surface); color:var(--text-2); font-family:'Space Grotesk';
+    font-weight:600; font-size:13.5px; cursor:pointer; white-space:nowrap; transition:.18s ease;
+  }
+  .tab:hover{ color:var(--text); }
+  .tab.active{ background:var(--accent); border-color:var(--accent); color:var(--accent-contrast); }
+
+  /* ---------- Stage ---------- */
+  .stage{ display:flex; gap:44px; margin-top:34px; align-items:flex-start; }
+  @media (max-width:900px){ .stage{ flex-direction:column; align-items:center; } .notes-panel{ max-width:400px; width:100%; position:static; } }
+
+  .phone{
+    width:360px; flex-shrink:0; background:var(--surface); border:1px solid var(--border);
+    border-radius:52px; padding:14px; position:relative;
+    box-shadow:0 30px 60px -24px rgba(var(--shadow-rgb),.4), 0 10px 22px -14px rgba(var(--shadow-rgb),.28);
+  }
+  .phone-notch{
+    width:88px; height:22px; border-radius:14px; background:#0d0d0d;
+    position:absolute; top:26px; left:50%; transform:translateX(-50%); z-index:5;
+  }
+  .status-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 22px 4px; font-family:'Space Grotesk'; font-weight:600; font-size:14px;
+  }
+  .status-icons{ display:flex; align-items:center; gap:6px; color:var(--text); }
+  .screen-frame{
+    background:var(--bg); border-radius:0 0 36px 36px; overflow:hidden; position:relative;
+  }
+  .screen-viewport{ height:660px; overflow-y:auto; position:relative; }
+  .screen{ display:none; flex-direction:column; min-height:100%; padding:6px 18px 90px; }
+  .screen.active{ display:flex; }
+  .home-indicator{ width:120px; height:5px; border-radius:3px; background:var(--text); opacity:.22; margin:10px auto 2px; }
+
+  /* ---------- Shared components ---------- */
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:14px 16px; }
+  .panel{ background:var(--surface); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+  .panel-title{ font-family:'Space Grotesk'; font-weight:600; font-size:13px; color:var(--text-2); margin:18px 2px 8px; }
+  .list-row{ display:flex; align-items:center; gap:12px; padding:13px 14px; }
+  .list-row + .list-row{ border-top:1px solid var(--border); }
+  .list-row .grow{ flex:1; min-width:0; }
+  .list-row .label{ font-weight:500; font-size:14.5px; }
+  .list-row .sub{ font-size:12.5px; color:var(--text-2); margin-top:2px; }
+  .list-row .value{ font-size:13.5px; color:var(--text-2); }
+  .icon-wrap{ width:34px; height:34px; border-radius:10px; background:var(--surface-2); display:flex; align-items:center; justify-content:center; color:var(--text); flex-shrink:0; }
+
+  .icon{ width:18px; height:18px; display:block; }
+  .icon-btn{
+    width:36px; height:36px; border-radius:999px; background:var(--surface-2); border:none;
+    display:flex; align-items:center; justify-content:center; color:var(--text); cursor:pointer; flex-shrink:0;
+  }
+  .icon-btn:hover{ background:var(--accent-2); color:var(--accent); }
+
+  .btn{ font-family:'Space Grotesk'; font-weight:600; font-size:13.5px; border-radius:13px; padding:10px 16px; cursor:pointer; border:1px solid transparent; }
+  .btn-primary{ background:var(--accent); color:var(--accent-contrast); }
+  .btn-ghost{ background:transparent; border-color:var(--border); color:var(--text); }
+
+  .chip{ padding:7px 14px; border-radius:999px; background:var(--surface); border:1px solid var(--border); font-size:12.5px; font-weight:500; color:var(--text-2); white-space:nowrap; }
+  .chip.active{ background:var(--accent); border-color:var(--accent); color:var(--accent-contrast); }
+  .chip-row{ display:flex; gap:8px; overflow-x:auto; padding:14px 0 4px; }
+
+  .kv-line{ display:flex; align-items:baseline; justify-content:space-between; padding:11px 2px; border-bottom:1px dashed var(--border); }
+  .kv-line:last-child{ border-bottom:none; }
+  .kv-text{ display:flex; align-items:center; gap:8px; font-size:15px; min-width:0; }
+  .kv-emoji{ font-size:1.05em; }
+  .kv-num{ font-weight:600; font-size:14.5px; flex-shrink:0; }
+  .kv-line.muted .kv-text, .kv-line.muted .kv-num{ color:var(--text-2); font-size:13px; }
+
+  .fab{
+    position:absolute; right:18px; bottom:18px; width:54px; height:54px; border-radius:18px;
+    background:var(--accent); color:var(--accent-contrast); border:none; display:flex; align-items:center;
+    justify-content:center; box-shadow:0 12px 22px -8px rgba(var(--shadow-rgb),.5); cursor:pointer;
+  }
+
+  .top-bar{ display:flex; align-items:center; justify-content:space-between; padding:8px 0 4px; }
+  .top-bar h1{ font-family:'Space Grotesk'; font-size:17px; font-weight:600; margin:0; }
+
+  .switch{ width:40px; height:23px; border-radius:999px; background:var(--surface-2); position:relative; flex-shrink:0; }
+  .switch.on{ background:var(--accent); }
+  .switch .knob{ position:absolute; top:2px; left:2px; width:19px; height:19px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:.2s; }
+  .switch.on .knob{ transform:translateX(17px); }
+
+  .segmented{ display:flex; background:var(--surface-2); border-radius:12px; padding:4px; gap:4px; }
+  .segmented button{ flex:1; padding:8px 0; border:none; background:transparent; border-radius:9px; font-family:'Space Grotesk'; font-weight:600; font-size:12.5px; color:var(--text-2); cursor:pointer; }
+  .segmented button.active{ background:var(--surface); color:var(--text); box-shadow:0 1px 4px rgba(var(--shadow-rgb),.18); }
+
+  /* Home */
+  .note-card{ margin-bottom:12px; }
+  .note-card-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .note-title{ font-family:'Space Grotesk'; font-weight:600; font-size:15.5px; }
+  .note-time{ font-size:11.5px; color:var(--text-2); white-space:nowrap; margin-top:2px; }
+  .note-preview{ margin-top:8px; display:flex; flex-direction:column; gap:3px; }
+  .note-preview-line{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-2); }
+  .note-more{ font-size:11.5px; color:var(--text-2); margin-top:2px; }
+  .note-foot{ display:flex; align-items:center; justify-content:space-between; margin-top:12px; padding-top:10px; border-top:1px solid var(--border); }
+  .folder-tag{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-2); }
+  .folder-dot{ width:7px; height:7px; border-radius:50%; }
+  .note-total{ font-weight:600; font-size:15px; color:var(--accent); }
+
+  /* Editor */
+  .editor-title{ font-family:'Space Grotesk'; font-weight:600; font-size:17px; border:none; background:transparent; }
+  .editor-lines{ margin-top:6px; position:relative; }
+  .editor-line-input{ border-bottom:1px dashed var(--border); padding:12px 2px; }
+  .sticky-total{
+    position:absolute; left:14px; right:14px; bottom:14px; background:var(--surface);
+    border:1px solid var(--border); border-radius:18px; padding:12px 14px;
+    box-shadow:0 14px 26px -14px rgba(var(--shadow-rgb),.35);
+  }
+  .sticky-toolbar{ display:flex; gap:8px; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--border); }
+  .sticky-total-row{ display:flex; align-items:center; justify-content:space-between; }
+  .sticky-total-row .label{ font-family:'Space Grotesk'; font-weight:600; font-size:13px; color:var(--text-2); }
+  .sticky-total-row .amount{ font-size:20px; font-weight:600; color:var(--accent); }
+
+  .callout{
+    position:absolute; background:var(--accent-2); color:var(--accent); border:1px dashed var(--accent);
+    font-family:'Space Grotesk'; font-weight:600; font-size:10.5px; padding:5px 10px; border-radius:999px;
+    max-width:150px; text-align:center; line-height:1.3; pointer-events:none;
+  }
+
+  /* Folders */
+  .folder-row{ display:flex; align-items:center; gap:12px; padding:13px 14px; position:relative; }
+  .folder-row + .folder-row{ border-top:1px solid var(--border); }
+  .folder-swatch{ width:34px; height:34px; border-radius:10px; flex-shrink:0; }
+  .drop-zone{ border:1.5px dashed var(--accent); border-radius:12px; background:var(--accent-2); }
+  .drag-ghost{
+    position:absolute; right:-6px; top:-34px; width:190px; background:var(--surface); border:1px solid var(--border);
+    border-radius:14px; padding:10px 12px; box-shadow:0 16px 26px -10px rgba(var(--shadow-rgb),.35);
+    transform:rotate(-3deg); opacity:.96; z-index:4;
+  }
+  .drag-ghost .note-title{ font-size:13px; }
+  .context-menu{
+    position:absolute; right:14px; top:44px; background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; box-shadow:0 14px 26px -10px rgba(var(--shadow-rgb),.35); overflow:hidden; z-index:5; width:150px;
+  }
+  .context-menu button{ display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:10px 12px; background:none; border:none; font-size:13px; color:var(--text); cursor:pointer; }
+  .context-menu button + button{ border-top:1px solid var(--border); }
+  .context-menu button.danger{ color:var(--danger); }
+
+  /* Search */
+  .search-bar{ display:flex; align-items:center; gap:10px; background:var(--surface); border:1.5px solid var(--accent); border-radius:14px; padding:11px 14px; margin-top:8px; }
+  .search-bar input{ border:none; background:none; outline:none; font-size:14.5px; color:var(--text); flex:1; font-family:'IBM Plex Sans'; }
+  mark{ background:var(--accent-2); color:var(--accent); border-radius:3px; padding:0 2px; }
+  .result-row .note-title{ font-size:14px; }
+  .result-snippet{ font-size:12.5px; color:var(--text-2); margin-top:4px; }
+
+  /* Sheet */
+  .scrim{ position:absolute; inset:0; background:rgba(10,10,8,.5); }
+  .sheet{ position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:22px 22px 0 0; padding:10px 18px 22px; box-shadow:0 -12px 30px rgba(var(--shadow-rgb),.3); }
+  .sheet-grabber{ width:34px; height:4px; border-radius:2px; background:var(--border); margin:0 auto 14px; }
+  .sheet-title{ font-family:'Space Grotesk'; font-weight:600; font-size:15px; }
+  .sheet-sub{ font-size:12px; color:var(--text-2); margin-top:2px; margin-bottom:6px; }
+  .export-row{ display:flex; gap:10px; padding:12px 2px; }
+  .export-btn{ flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 6px; background:var(--surface-2); border-radius:12px; }
+  .export-btn span{ font-size:11px; color:var(--text-2); font-weight:500; }
+  .tag-row{ display:flex; gap:8px; flex-wrap:wrap; padding:10px 2px 14px; }
+
+  /* Empty */
+  .empty-wrap{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px 10px; gap:6px; }
+  .empty-wrap h2{ font-family:'Space Grotesk'; font-size:16.5px; margin:14px 0 2px; }
+  .empty-wrap p{ font-size:13px; color:var(--text-2); max-width:28ch; margin:0 0 18px; line-height:1.5; }
+  .mini-seg{ align-self:center; width:220px; margin-bottom:10px; }
+
+  /* Notes panel */
+  .notes-panel{ flex:1; min-width:260px; max-width:380px; position:sticky; top:40px; }
+  .panel-heading{ font-family:'Space Grotesk'; font-weight:600; font-size:16px; margin:0 0 8px; }
+  .panel-body{ font-size:13.5px; color:var(--text-2); line-height:1.6; margin:0 0 14px; }
+  .interaction-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  .interaction-list li{ display:flex; gap:9px; font-size:13px; color:var(--text-2); line-height:1.5; }
+  .interaction-list li::before{ content:'—'; color:var(--accent); flex-shrink:0; }
+
+  /* Tokens footer */
+  .tokens{ margin-top:64px; }
+  .tokens h2{ font-family:'Space Grotesk'; font-size:19px; margin:0 0 4px; }
+  .tokens > p{ color:var(--text-2); font-size:13.5px; margin:0 0 22px; }
+  .token-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px; }
+  .swatch-row{ display:flex; gap:10px; margin-top:10px; }
+  .swatch{ width:38px; height:38px; border-radius:10px; border:1px solid var(--border); }
+  .swatch-label{ font-size:10.5px; color:var(--text-2); margin-top:5px; text-align:center; font-family:'IBM Plex Mono'; }
+  .swatch-col{ display:flex; flex-direction:column; align-items:center; }
+  .type-sample .display{ font-size:20px; font-weight:600; }
+  .type-sample p{ margin:4px 0; font-size:13.5px; }
+  .type-sample .mono{ font-size:14px; }
+  .flex-note{ font-size:13px; color:var(--text-2); line-height:1.7; }
+  .flex-note b{ color:var(--text); font-weight:600; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="chrome-top">
+      <div class="wordmark">NoteCalc</div>
+      <button class="theme-toggle" id="themeToggle">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        <span id="themeLabel">Light</span>
+      </button>
+    </div>
+    <p class="chrome-sub">A notes app where typing does the math — product design across 7 screens, mobile-first.</p>
+
+    <div class="demo-card">
+      <p class="demo-caption">How a line parses, live</p>
+      <div class="demo-line">
+        <span class="demo-text">
+          <span id="demoEmoji" class="kv-emoji"></span>
+          <span id="demoLabel"></span>
+          <span class="caret" id="demoCaret">&nbsp;</span>
+        </span>
+        <span class="demo-num mono" id="demoNum">0.00</span>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-screen="home">Home</button>
+      <button class="tab" data-screen="editor">Editor</button>
+      <button class="tab" data-screen="folders">Folders</button>
+      <button class="tab" data-screen="search">Search</button>
+      <button class="tab" data-screen="menu">Note menu</button>
+      <button class="tab" data-screen="settings">Settings</button>
+      <button class="tab" data-screen="empty">Empty states</button>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <div class="phone">
+      <div class="phone-notch"></div>
+      <div class="screen-frame">
+        <div class="status-bar">
+          <span>9:41</span>
+          <span class="status-icons">
+            <svg viewBox="0 0 18 12" width="16" height="11"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="4" width="3" height="8" rx="1" fill="currentColor"/><rect x="10" y="1" width="3" height="11" rx="1" fill="currentColor"/><rect x="15" y="1" width="3" height="11" rx="1" fill="currentColor" opacity=".35"/></svg>
+            <svg viewBox="0 0 24 12" width="21" height="11"><rect x="0.5" y="0.5" width="19" height="11" rx="2.5" stroke="currentColor" fill="none"/><rect x="21" y="4" width="1.6" height="4" rx="0.8" fill="currentColor"/><rect x="2" y="2" width="15" height="8" rx="1" fill="currentColor"/></svg>
+          </span>
+        </div>
+
+        <div class="screen-viewport">
+
+          <!-- 1. HOME -->
+          <section class="screen active" id="screen-home">
+            <div class="top-bar">
+              <h1>Notes</h1>
+              <div style="display:flex; gap:8px;">
+                <button class="icon-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/></svg></button>
+                <button class="icon-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor" stroke="none"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="16" cy="17" r="2" fill="currentColor" stroke="none"/></svg></button>
+              </div>
+            </div>
+
+            <div class="chip-row">
+              <span class="chip active">All</span>
+              <span class="chip">Coffee Log</span>
+              <span class="chip">Trips</span>
+              <span class="chip">Groceries</span>
+              <span class="chip">+ New</span>
+            </div>
+
+            <div class="note-card card">
+              <div class="note-card-top">
+                <div class="note-title">Morning Coffee Run</div>
+                <div class="note-time">2h ago</div>
+              </div>
+              <div class="note-preview">
+                <div class="note-preview-line"><span>☕ Coffee</span><span>150.00</span></div>
+                <div class="note-preview-line"><span>🥐 Croissant</span><span>65.00</span></div>
+              </div>
+              <div class="note-more">+1 more line</div>
+              <div class="note-foot">
+                <span class="folder-tag"><span class="folder-dot" style="background:#C08A3E;"></span>Coffee Log</span>
+                <span class="note-total mono">₹235.00</span>
+              </div>
+            </div>
+
+            <div class="note-card card">
+              <div class="note-card-top">
+                <div class="note-title">Goa Trip Expenses</div>
+                <div class="note-time">Yesterday</div>
+              </div>
+              <div class="note-preview">
+                <div class="note-preview-line"><span>✈️ Flight</span><span>4200.00</span></div>
+                <div class="note-preview-line"><span>🏨 Hotel</span><span>3100.00</span></div>
+              </div>
+              <div class="note-more">+4 more lines</div>
+              <div class="note-foot">
+                <span class="folder-tag"><span class="folder-dot" style="background:#3E7CC0;"></span>Trips</span>
+                <span class="note-total mono">₹9,450.75</span>
+              </div>
+            </div>
+
+            <div class="note-card card">
+              <div class="note-card-top">
+                <div class="note-title">Weekly Groceries</div>
+                <div class="note-time">3d ago</div>
+              </div>
+              <div class="note-preview">
+                <div class="note-preview-line"><span>🥛 Milk</span><span>60.00</span></div>
+                <div class="note-preview-line"><span>🍞 Bread</span><span>45.00</span></div>
+              </div>
+              <div class="note-more">+2 more lines</div>
+              <div class="note-foot">
+                <span class="folder-tag"><span class="folder-dot" style="background:#4E9163;"></span>Groceries</span>
+                <span class="note-total mono">₹412.30</span>
+              </div>
+            </div>
+
+            <div class="note-card card">
+              <div class="note-card-top">
+                <div class="note-title">Movie Night</div>
+                <div class="note-time">1w ago</div>
+              </div>
+              <div class="note-preview">
+                <div class="note-preview-line"><span>🎬 Tickets</span><span>400.00</span></div>
+                <div class="note-preview-line"><span>🍿 Popcorn</span><span>180.00</span></div>
+              </div>
+              <div class="note-foot">
+                <span class="folder-tag"><span class="folder-dot" style="background:var(--text-2);"></span>Unfiled</span>
+                <span class="note-total mono">₹580.00</span>
+              </div>
+            </div>
+
+            <button class="fab"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+          </section>
+
+          <!-- 2. EDITOR -->
+          <section class="screen" id="screen-editor" style="position:relative;">
+            <div class="top-bar">
+              <button class="icon-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+              <input class="editor-title" value="Morning Coffee Run">
+              <button class="icon-btn"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+            </div>
+
+            <div class="editor-lines">
+              <div class="kv-line editor-line-input"><span class="kv-text"><span class="kv-emoji">☕</span>Coffee</span><span class="kv-num mono">150.00</span></div>
+              <div class="kv-line editor-line-input"><span class="kv-text"><span class="kv-emoji">🥐</span>Croissant</span><span class="kv-num mono">65.00</span></div>
+              <div class="kv-line editor-line-input"><span class="kv-text"><span class="kv-emoji">💸</span>Tip</span><span class="kv-num mono">20.00</span></div>
+              <div class="kv-line editor-line-input">
+                <span class="kv-text"><span class="kv-emoji pop">🥛</span>Oat milk<span class="caret" style="background:var(--text);">&nbsp;</span></span>
+                <span class="kv-num mono" style="color:var(--text-2);">—</span>
+              </div>
+              <div class="callout" style="top:150px; right:6px;">Emoji appears as you type — no number yet, so nothing totals</div>
+            </div>
+
+            <div class="sticky-total">
+              <div class="sticky-toolbar">
+                <button class="icon-btn" style="width:32px;height:32px;"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a5 5 0 0 1 0 10h-1"/></svg></button>
+                <button class="icon-btn" style="width:32px;height:32px;"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a5 5 0 0 0 0 10h1"/></svg></button>
+              </div>
+              <div class="sticky-total-row">
+                <span class="label">Total</span>
+                <span class="amount mono">₹235.00</span>
+              </div>
+              <div class="callout" style="top:-34px; left:8px;">Updates live as you type</div>
+            </div>
+          </section>
+
+          <!-- 3. FOLDERS -->
+          <section class="screen" id="screen-folders">
+            <div class="top-bar">
+              <h1>Folders</h1>
+              <button class="btn btn-primary">+ New</button>
+            </div>
+
+            <div class="panel" style="margin-top:10px;">
+              <div class="folder-row">
+                <span class="folder-swatch" style="background:#EFDCB8;"></span>
+                <div class="grow"><div class="label">Coffee Log</div><div class="sub">4 notes</div></div>
+                <button class="icon-btn" id="folderKebab"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
+                <div class="context-menu" id="contextMenu">
+                  <button><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Rename</button>
+                  <button class="danger"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>Delete</button>
+                </div>
+              </div>
+              <div class="folder-row drop-zone">
+                <span class="folder-swatch" style="background:#C7DED0;"></span>
+                <div class="grow"><div class="label">Trips</div><div class="sub" style="color:var(--accent);">Drop note here</div></div>
+                <div class="drag-ghost">
+                  <div class="note-title">Movie Night</div>
+                  <div class="note-preview-line" style="margin-top:4px;"><span>🎬 Tickets</span><span>400.00</span></div>
+                </div>
+              </div>
+              <div class="folder-row">
+                <span class="folder-swatch" style="background:#D6E4C3;"></span>
+                <div class="grow"><div class="label">Groceries</div><div class="sub">6 notes</div></div>
+              </div>
+              <div class="folder-row">
+                <span class="folder-swatch" style="background:var(--surface-2);"></span>
+                <div class="grow"><div class="label">Unfiled</div><div class="sub">2 notes</div></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. SEARCH -->
+          <section class="screen" id="screen-search">
+            <div class="top-bar"><h1>Search</h1></div>
+            <div class="search-bar">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" style="color:var(--text-2);"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/></svg>
+              <input value="coffee" readonly>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" style="color:var(--text-2);"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </div>
+
+            <div class="panel-title" style="margin-top:16px;">Recent searches</div>
+            <div class="chip-row" style="padding-top:0;">
+              <span class="chip">coffee</span>
+              <span class="chip">goa</span>
+              <span class="chip">rent</span>
+            </div>
+
+            <div class="panel-title">3 results</div>
+            <div class="panel">
+              <div class="list-row result-row">
+                <div class="grow">
+                  <div class="note-title">Morning Coffee Run</div>
+                  <div class="result-snippet"><mark>Coffee</mark> ☕ 150.00 · Croissant 🥐 65.00</div>
+                </div>
+              </div>
+              <div class="list-row result-row">
+                <div class="grow">
+                  <div class="note-title">Weekly Groceries</div>
+                  <div class="result-snippet"><mark>Coffee</mark> filters 🧺 40.00</div>
+                </div>
+              </div>
+              <div class="list-row result-row">
+                <div class="grow">
+                  <div class="note-title">Goa Trip Expenses</div>
+                  <div class="result-snippet">Beach cafe <mark>coffee</mark> ☕ 120.00</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. NOTE MENU (sheet over dimmed editor) -->
+          <section class="screen" id="screen-menu" style="position:relative; padding:0;">
+            <div style="padding:6px 18px;">
+              <div class="top-bar">
+                <button class="icon-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <input class="editor-title" value="Morning Coffee Run" readonly>
+                <button class="icon-btn"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+              </div>
+              <div class="kv-line editor-line-input"><span class="kv-text"><span class="kv-emoji">☕</span>Coffee</span><span class="kv-num mono">150.00</span></div>
+              <div class="kv-line editor-line-input"><span class="kv-text"><span class="kv-emoji">🥐</span>Croissant</span><span class="kv-num mono">65.00</span></div>
+            </div>
+            <div class="scrim"></div>
+            <div class="sheet">
+              <div class="sheet-grabber"></div>
+              <div class="sheet-title">Note options</div>
+              <div class="sheet-sub">Morning Coffee Run</div>
+
+              <div class="panel" style="margin-top:6px;">
+                <div class="list-row">
+                  <div class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+                  <div class="grow"><div class="label">Lock note</div><div class="sub">Require PIN or biometric to open</div></div>
+                  <div class="switch on"><div class="knob"></div></div>
+                </div>
+              </div>
+
+              <div class="panel-title" style="margin-top:14px;">Tags</div>
+              <div class="tag-row">
+                <span class="chip">expenses</span>
+                <span class="chip">morning</span>
+                <span class="chip">+ Add tag</span>
+              </div>
+
+              <div class="panel-title">Export</div>
+              <div class="export-row">
+                <div class="export-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg><span>PDF</span></div>
+                <div class="export-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5.5-5.5L4 21"/></svg><span>Image</span></div>
+                <div class="export-btn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><line x1="8" y1="14" x2="15" y2="14"/><line x1="8" y1="17" x2="12" y2="17"/></svg><span>Text</span></div>
+              </div>
+
+              <div class="panel" style="margin-top:14px;">
+                <div class="list-row">
+                  <div class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div>
+                  <div class="grow label">Duplicate</div>
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-2);"><path d="M9 18l6-6-6-6"/></svg>
+                </div>
+                <div class="list-row">
+                  <div class="icon-wrap" style="background:var(--danger-2); color:var(--danger);"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg></div>
+                  <div class="grow label" style="color:var(--danger);">Delete note</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 6. SETTINGS -->
+          <section class="screen" id="screen-settings">
+            <div class="top-bar"><h1>Settings</h1></div>
+
+            <div class="panel-title" style="margin-top:6px;">Appearance</div>
+            <div class="panel" style="padding:12px;">
+              <div class="segmented">
+                <button>Light</button>
+                <button class="active">Dark</button>
+                <button>System</button>
+              </div>
+            </div>
+
+            <div class="panel-title">Defaults</div>
+            <div class="panel">
+              <div class="list-row">
+                <div class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9h.01M12 9v6M9 15h6"/></svg></div>
+                <div class="grow"><div class="label">Currency &amp; number format</div><div class="sub">₹ Indian Rupee · 1,234.00</div></div>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-2);"><path d="M9 18l6-6-6-6"/></svg>
+              </div>
+            </div>
+
+            <div class="panel-title">Data</div>
+            <div class="panel">
+              <div class="list-row">
+                <div class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></div>
+                <div class="grow label">Backup &amp; export all notes</div>
+              </div>
+              <div class="list-row">
+                <div class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="M7 14l5-5 5 5"/><path d="M5 3h14"/></svg></div>
+                <div class="grow label">Import notes</div>
+              </div>
+            </div>
+
+            <div class="panel-title">About</div>
+            <div class="panel">
+              <div class="list-row"><div class="grow label">Version</div><span class="value mono">1.0.0</span></div>
+              <div class="list-row"><div class="grow label">Privacy policy</div></div>
+              <div class="list-row"><div class="grow label">Send feedback</div></div>
+            </div>
+          </section>
+
+          <!-- 7. EMPTY STATES -->
+          <section class="screen" id="screen-empty">
+            <div class="segmented mini-seg" style="margin-top:14px;">
+              <button class="active" data-empty="notes">No notes</button>
+              <button data-empty="search">No results</button>
+            </div>
+
+            <div class="empty-wrap" id="empty-notes">
+              <svg width="88" height="88" viewBox="0 0 88 88" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="20" y="14" width="40" height="56" rx="6"/>
+                <line x1="29" y1="30" x2="51" y2="30"/><line x1="29" y1="40" x2="51" y2="40"/><line x1="29" y1="50" x2="42" y2="50"/>
+                <path d="M58 52l8 4-8 4" opacity=".6"/>
+                <circle cx="66" cy="20" r="7" opacity=".5"/>
+              </svg>
+              <h2>No notes yet</h2>
+              <p>Notes you create will show up here, with their totals calculated as you go.</p>
+              <button class="btn btn-primary">Create your first note</button>
+            </div>
+
+            <div class="empty-wrap" id="empty-search" style="display:none;">
+              <svg width="88" height="88" viewBox="0 0 88 88" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="38" cy="38" r="20"/>
+                <line x1="53" y1="53" x2="70" y2="70"/>
+                <line x1="30" y1="38" x2="46" y2="38" opacity=".5"/>
+              </svg>
+              <h2>No results found</h2>
+              <p>Try a different word, or check your spelling.</p>
+              <button class="btn btn-ghost">Clear search</button>
+            </div>
+          </section>
+
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+
+    <aside class="notes-panel" id="notesPanel">
+      <h3 class="panel-heading" id="panelHeading">Home &amp; notes list</h3>
+      <p class="panel-body" id="panelBody">A list rather than a grid — ledger-style previews need the full row width to keep text left and numbers right, which a grid column would cramp.</p>
+      <ul class="interaction-list" id="panelList">
+        <li>Folder chips filter the list; totals and edit time stay visible at a glance</li>
+        <li>Each card's total uses the accent color so the number that matters is easy to scan</li>
+        <li>The FAB always starts a blank note, ready to type into</li>
+      </ul>
+    </aside>
+  </main>
+
+  <section class="tokens">
+    <h2>Design tokens</h2>
+    <p>Same palette and type scale drive both themes — toggle above to see it swap live.</p>
+    <div class="token-grid">
+      <div>
+        <div class="panel-title" style="margin-top:0;">Color</div>
+        <div class="swatch-row">
+          <div class="swatch-col"><div class="swatch" style="background:var(--bg);"></div><div class="swatch-label">bg</div></div>
+          <div class="swatch-col"><div class="swatch" style="background:var(--surface);"></div><div class="swatch-label">surface</div></div>
+          <div class="swatch-col"><div class="swatch" style="background:var(--accent);"></div><div class="swatch-label">accent</div></div>
+          <div class="swatch-col"><div class="swatch" style="background:var(--text);"></div><div class="swatch-label">text</div></div>
+          <div class="swatch-col"><div class="swatch" style="background:var(--danger);"></div><div class="swatch-label">danger</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="panel-title" style="margin-top:0;">Type</div>
+        <div class="type-sample">
+          <div class="display">Aa Space Grotesk</div>
+          <p>IBM Plex Sans — body text, labels, descriptions</p>
+          <p class="mono">IBM Plex Mono — 235.00</p>
+        </div>
+      </div>
+      <div>
+        <div class="panel-title" style="margin-top:0;">Building it in Flutter</div>
+        <p class="flex-note">
+          <b>Cards</b> → <code>Card</code> + <code>ListView.builder</code>.
+          <b>Live parsing</b> → a <code>TextField</code> per line with a custom <code>InlineSpan</code>/<code>RichText</code> overlay for the emoji, debounced on change.
+          <b>Sticky total</b> → <code>AnimatedSwitcher</code> on the amount, pinned in a <code>Stack</code> above the keyboard.
+          <b>Note menu</b> → <code>showModalBottomSheet</code>.
+          <b>Theme</b> → <code>ThemeExtension</code> holding these tokens so both modes read from one source.
+        </p>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  const root = document.documentElement;
+  const themeToggle = document.getElementById('themeToggle');
+  const themeLabel = document.getElementById('themeLabel');
+  themeToggle.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    themeLabel.textContent = next === 'dark' ? 'Dark' : 'Light';
+  });
+
+  const panelCopy = {
+    home: { h:'Home & notes list', b:'A list rather than a grid — ledger-style previews need the full row width to keep text left and numbers right, which a grid column would cramp.',
+      items:['Folder chips filter the list; totals and edit time stay visible at a glance','Each card\'s total uses the accent color so the number that matters is easy to scan','The FAB always starts a blank note, ready to type into'] },
+    editor: { h:'Note editor', b:'Each line behaves like a tiny form: text on the left, a parsed number on the right, joined by a soft dashed rule like a receipt.',
+      items:['Typing a recognized word fades in a matching emoji with a small pop','A line with no number just carries the emoji — nothing is added to the total','Undo/redo sit in their own row so they never compete visually with the total'] },
+    folders: { h:'Folders', b:'Folders are flat, colored, and reorderable — dragging a note over one highlights it as a drop target before release.',
+      items:['Each folder gets a soft color swatch instead of an icon, easier to tell apart at a glance','Long-press or the kebab opens rename/delete, kept two taps away from accidental use','Delete is the only red text in the whole app, reserved for that meaning'] },
+    search: { h:'Search', b:'One field searches note titles, folder names, and every line inside every note — matches are highlighted inline.',
+      items:['Recent searches reappear as chips so repeat lookups are one tap','A matched result shows the line it was found in, not just the note title','Clearing the field returns to recents, never an empty screen'] },
+    menu: { h:'Note settings', b:'A bottom sheet keeps note-level actions reachable without leaving the editor underneath, dimmed but still visible.',
+      items:['Lock, tags, and export are grouped as reversible actions at the top','Export offers PDF, image, or plain text depending on where the note is headed','Duplicate and delete are separated from the reversible actions above them'] },
+    settings: { h:'Global settings', b:'Grouped rows, not a long flat list — appearance, defaults, data, and about each get their own quiet panel.',
+      items:['Theme uses the same segmented control pattern seen nowhere else but settings, so it reads as a real choice','Currency & number format is one row, since both settings affect the same figures','Version and links live together at the bottom, out of the way of daily use'] },
+    empty: { h:'Empty states', b:'An empty screen still explains itself — what belongs here, and the one action that fills it.',
+      items:['No notes offers a direct way to create one; no dead end','No results never blames the person\'s spelling, just suggests trying again','Both illustrations are line art in the accent color, not stock art'] },
+  };
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + tab.dataset.screen).classList.add('active');
+      const c = panelCopy[tab.dataset.screen];
+      document.getElementById('panelHeading').innerHTML = c.h;
+      document.getElementById('panelBody').textContent = c.b;
+      document.getElementById('panelList').innerHTML = c.items.map(i => '<li>' + i + '</li>').join('');
+    });
+  });
+
+  document.querySelectorAll('.mini-seg button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mini-seg button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('empty-notes').style.display = btn.dataset.empty === 'notes' ? 'flex' : 'none';
+      document.getElementById('empty-search').style.display = btn.dataset.empty === 'search' ? 'flex' : 'none';
+    });
+  });
+
+  let kebabOpen = false;
+  document.getElementById('folderKebab').addEventListener('click', (e) => {
+    e.stopPropagation();
+    kebabOpen = !kebabOpen;
+    document.getElementById('contextMenu').style.display = kebabOpen ? 'block' : 'none';
+  });
+  document.getElementById('contextMenu').style.display = 'none';
+
+  // Hero demo strip
+  const examples = [
+    { typed:'coffee 150', label:'Coffee', emoji:'☕', num:'150.00' },
+    { typed:'groceries 85.5', label:'Groceries', emoji:'🛒', num:'85.50' },
+    { typed:'movie tickets 400', label:'Movie tickets', emoji:'🎬', num:'400.00' },
+  ];
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const demoLabel = document.getElementById('demoLabel');
+  const demoEmoji = document.getElementById('demoEmoji');
+  const demoNum = document.getElementById('demoNum');
+  const demoCaret = document.getElementById('demoCaret');
+
+  async function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+  async function runDemo(){
+    for (let i = 0; ; i = (i + 1) % examples.length) {
+      const ex = examples[i];
+      demoEmoji.textContent = '';
+      demoNum.classList.remove('show');
+      demoNum.textContent = '0.00';
+      demoLabel.textContent = '';
+      demoCaret.style.background = 'var(--text)';
+
+      if (reduced) {
+        demoLabel.textContent = ex.typed;
+        await sleep(700);
+      } else {
+        for (let c = 0; c < ex.typed.length; c++) {
+          demoLabel.textContent += ex.typed[c];
+          await sleep(45);
+        }
+        await sleep(350);
+      }
+
+      demoLabel.textContent = ex.label;
+      demoEmoji.textContent = ex.emoji;
+      demoEmoji.classList.remove('pop'); void demoEmoji.offsetWidth; demoEmoji.classList.add('pop');
+      demoNum.textContent = ex.num;
+      demoNum.classList.add('show');
+      demoCaret.style.background = 'transparent';
+      await sleep(reduced ? 900 : 1500);
+      await sleep(reduced ? 200 : 500);
+    }
+  }
+  runDemo();
+</script>
+</body>
+</html>

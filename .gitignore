@@ -1,0 +1,41 @@
+# Flutter/Dart
+.dart_tool/
+build/
+*.dart_tool/
+packages/
+pubspec.lock
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Gradle
+.gradle/
+.gradle-user-home/
+local.properties
+
+# Android
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# iOS
+ios/Runner/GeneratedPluginRegistrant.*
+ios/Flutter/ephemeral/
+ios/Flutter/flutter_export_environment.sh
+ios/.generated/
+
+# Secrets
+*.keystore
+*.jks
+*.p12
+*.pem
+key.properties
+
+# Logs
+*.log
