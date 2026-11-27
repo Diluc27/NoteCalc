@@ -1,30 +1,28 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:notecalc/main.dart';
+import 'package:notecalc/app.dart';
+import 'package:notecalc/features/folders/providers/folders_providers.dart';
+import 'package:notecalc/features/notes/providers/notes_providers.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('NoteCalcApp renders NotesListScreen after splash',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeNotesProvider.overrideWith((ref) => Stream.value(const [])),
+          foldersListProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const NoteCalcApp(),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Advance past SplashScreen's 1700ms delay and settle route transition.
+    await tester.pump(const Duration(milliseconds: 1800));
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('No notes yet'), findsOneWidget);
   });
 }

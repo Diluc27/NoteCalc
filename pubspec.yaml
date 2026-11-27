@@ -42,10 +42,6 @@ dependencies:
   path: ^1.9.1
   drift: ^2.35.0
   sqlite3_flutter_libs: ^0.6.0+eol
-  local_auth: ^3.0.2
-  pdf: ^3.13.0
-  share_plus: ^13.3.0
-  screenshot: ^3.0.0
   animations: ^3.0.0
 
 dev_dependencies:
