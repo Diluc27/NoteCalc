@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:notecalc/core/parsing/line_parser.dart';
 import 'package:notecalc/core/parsing/note_parser.dart';
 
 void main() {
