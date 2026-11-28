@@ -39,3 +39,12 @@ key.properties
 
 # Logs
 *.log
+# OpenCode rotation loop
+loop.ps1
+loop.ps1.bak
+run.ps1
+loop.log
+state.json
+PLAN.md
+phases/
+prompts.txt
