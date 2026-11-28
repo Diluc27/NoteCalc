@@ -48,3 +48,5 @@ state.json
 PLAN.md
 phases/
 prompts.txt
+loop-menu.bat
+.loop.lock
