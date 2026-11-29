@@ -50,3 +50,4 @@ phases/
 prompts.txt
 loop-menu.bat
 .loop.lock
+.loop-stop
