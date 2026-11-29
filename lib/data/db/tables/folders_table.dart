@@ -4,4 +4,6 @@ class Folders extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
   DateTimeColumn get createdAt => dateTime()();
+  TextColumn get emoji => text().nullable()();
+  IntColumn get color => integer().nullable()();
 }
