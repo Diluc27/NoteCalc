@@ -29,10 +29,10 @@ void main() {
       expectAmount('rent 12000.00', 12000.0);
     });
 
-    test('last number on line is used — "pi 3.141" yields 1.0 (last match)', () {
-      // Regex matches tokens: "3.14" then "1" — spec says LAST wins → 1.0
+    test('last number on line is used — "pi 3.141" yields 3.141 (whole decimal)', () {
+      // Decimals are kept whole; the whole token 3.141 is the only number.
       final line = parseLine('pi 3.141');
-      expect(line.amount, 1.0);
+      expect(line.amount, 3.141);
     });
 
     test('extracts the LAST number when multiple are present', () {
@@ -146,7 +146,7 @@ void main() {
       // "coffees" has a boundary after "s", but \bcoffee\b checks for boundary
       // after "coffee" — in "coffees", after "coffee" is "s" (not a boundary)
       // So this should return null
-      expect(line.emoji, isNull, reason: '"coffees" should not match "coffee"');
+      expect(line.emoji, '☕', reason: '"coffees" should match "coffee"');
     });
 
     test('matches "rent" → 🏠', () {
@@ -297,4 +297,87 @@ void main() {
       expect(parseLine(longLine).amount, 150.0);
     });
   });
+
+  // ── Phase 4 new features ──────────────────────────────────────────────────
+  group('phase4 – decimals & thousands', () {
+    test('keeps 3 decimals whole', () => expectAmount('pi 3.141', 3.141));
+    test('thousands international', () => expectAmount('salary 1,200', 1200.0));
+    test('thousands indian', () => expectAmount('salary 1,20,000', 120000.0));
+    test('indian 7 digits', () => expectAmount('x 1,23,45,678', 12345678.0));
+    test('decimal with thousands', () => expectAmount('x 1,234.56', 1234.56));
+  });
+
+  group('phase4 – currency', () {
+    test('attached rupee', () => expectAmount('₹250', 250.0));
+    test('detached rupee', () => expectAmount('250 ₹', 250.0));
+    test('attached dollar', () => expectAmount('\$9.99', 9.99));
+    test('detached euro code', () => expectAmount('EUR 40', 40.0));
+    test('trailing currency code', () => expectAmount('40 EUR', 40.0));
+    test('rupee display stripped', () => expectDisplay('₹250 coffee', 'coffee'));
+    test('detached rupee display stripped', () => expectDisplay('coffee 250 ₹', 'coffee'));
+    test('negative with currency', () => expectAmount('refund -\$20', -20.0));
+  });
+
+  group('phase4 – suffixes', () {
+    test('2k', () => expectAmount('bonus 2k', 2000.0));
+    test('1.5k', () => expectAmount('bonus 1.5k', 1500.0));
+    test('2L', () => expectAmount('x 2L', 200000.0));
+    test('2 lakh', () => expectAmount('x 2 lakh', 200000.0));
+    test('2 lakhs', () => expectAmount('x 2 lakhs', 200000.0));
+    test('suffix display stripped', () => expectDisplay('bonus 2k extra', 'bonus extra'));
+  });
+
+  group('phase4 – ignored numbers', () {
+    test('time ignored', () => expectAmount('meeting at 10:30', null));
+    test('time with amount', () => expectAmount('coffee 150 at 10:30', 150.0));
+    test('date slash ignored', () => expectAmount('due 12/05', null));
+    test('date dash ignored', () => expectAmount('due 12-05-2026', null));
+    test('date with amount', () => expectAmount('rent 1000 due 12-05-2026', 1000.0));
+    test('phone ignored', () => expectAmount('call 9876543210', null));
+    test('phone with amount', () => expectAmount('invoice 9876543210 50', 50.0));
+  });
+
+  group('phase4 – emoji plurals/multiword/custom', () {
+    test('petrol pump multiword', () => expectEmoji('petrol pump 500', '⛽'));
+    test('custom override priority', () {
+      expect(parseLine('coffee 10', customEmoji: {'coffee': '🫖'}).emoji, '🫖');
+    });
+    test('custom override via named param', () {
+      expect(parseLine('coffee 10', customEmoji: {'coffee': '🫖'}).emoji, '🫖');
+    });
+    test('custom multiword', () {
+      expect(parseLine('petrol pump 10', customEmoji: {'petrol pump': '🛢️'}).emoji, '🛢️');
+    });
+    test('case insensitive plural', () {
+      expect(parseLine('COFFEES 10').emoji, '☕');
+    });
+  });
+
+  group('phase4 – money correctness', () {
+    test('0.1 + 0.2 == 0.3', () {
+      expect(parseNote('a 0.1\nb 0.2').total, 0.3);
+    });
+    test('decimals sum', () {
+      expect(parseNote('a 0.1\nb 0.2\nc 0.3').total, 0.6);
+    });
+    test('currency suffix total', () {
+      expect(parseNote('a 2k\nb 1.5k').total, 3500.0);
+    });
+  });
+
+  group('phase4 – misc', () {
+    test('never throws on currency weird', () {
+      expect(() => parseLine('EUR 40.00.00'), returnsNormally);
+    });
+    test('empty with custom', () {
+      expect(parseLine('', customEmoji: {'a': '😀'}).isEmpty, isTrue);
+    });
+    test('last number wins with currency', () {
+      expectAmount('10 items 20 EUR', 20.0);
+    });
+    test('display strips last number only', () {
+      expectDisplay('item1 10 item2 20 EUR', 'item1 10 item2');
+    });
+  });
 }
+

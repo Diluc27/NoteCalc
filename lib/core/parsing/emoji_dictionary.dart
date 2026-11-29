@@ -75,6 +75,7 @@ const Map<String, String> keywordToEmoji = {
   'airbnb': '🏡',
   'toll': '🛣️',
   'petrol': '⛽',
+  'petrol pump': '⛽',
   'fuel': '⛽',
 
   // ── Shopping ──────────────────────────────────────────────────────────────
