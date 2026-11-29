@@ -32,12 +32,13 @@ class FoldersDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Returns folderId → note count map for all folders with at least one note.
+  /// Excludes trashed notes.
   Future<Map<int, int>> getNoteCountPerFolder() async {
     final countExp = notes.id.count();
     final query = selectOnly(notes)
       ..addColumns([notes.folderId, countExp])
       ..groupBy([notes.folderId])
-      ..where(notes.folderId.isNotNull());
+      ..where(notes.folderId.isNotNull() & notes.deletedAt.isNull());
 
     final rows = await query.get();
     return {

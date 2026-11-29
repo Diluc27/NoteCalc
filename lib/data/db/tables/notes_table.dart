@@ -13,4 +13,7 @@ class Notes extends Table {
   BoolColumn get isLocked => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+  // Soft delete: null means active; non-null means in trash.
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
 }
