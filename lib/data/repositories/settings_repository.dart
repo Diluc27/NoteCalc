@@ -2,12 +2,9 @@ import 'package:drift/drift.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../db/app_database.dart';
+import '../models/settings_enums.dart';
 
-enum SortBy { updated, created, title }
-
-enum SortDirection { asc, desc }
-
-enum NumberGrouping { international, indian }
+export '../models/settings_enums.dart';
 
 class SettingsRepository {
   SettingsRepository(this._db);
