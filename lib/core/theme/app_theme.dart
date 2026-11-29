@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_tokens.dart';
@@ -15,12 +15,31 @@ abstract final class AppTheme {
   // IBM Plex Mono → number display (applied per-widget via AppTextStyles)
 
   static TextTheme _buildTextTheme(Color onSurface) {
-    final body = GoogleFonts.ibmPlexSansTextTheme().apply(
+    // GoogleFonts returns a flutter/material TextTheme; map it onto the
+    // material_ui TextTheme (same field set) so the rest of the app uses the
+    // migrated package.
+    final base = GoogleFonts.ibmPlexSansTextTheme().apply(
       bodyColor: onSurface,
       displayColor: onSurface,
     );
-    return body.copyWith(
-      // Titles → Space Grotesk
+    return TextTheme(
+      displayLarge: base.displayLarge,
+      displayMedium: base.displayMedium,
+      displaySmall: base.displaySmall,
+      headlineLarge: base.headlineLarge,
+      headlineMedium: base.headlineMedium,
+      headlineSmall: base.headlineSmall,
+      titleLarge: base.titleLarge,
+      titleMedium: base.titleMedium,
+      titleSmall: base.titleSmall,
+      bodyLarge: base.bodyLarge,
+      bodyMedium: base.bodyMedium,
+      bodySmall: base.bodySmall,
+      labelLarge: base.labelLarge,
+      labelMedium: base.labelMedium,
+      labelSmall: base.labelSmall,
+    ).copyWith(
+      // Titles -> Space Grotesk
       displayLarge: GoogleFonts.spaceGrotesk(
           fontSize: 32, fontWeight: FontWeight.w700, color: onSurface),
       displayMedium: GoogleFonts.spaceGrotesk(
@@ -39,7 +58,6 @@ abstract final class AppTheme {
           fontSize: 14, fontWeight: FontWeight.w600, color: onSurface),
       titleSmall: GoogleFonts.spaceGrotesk(
           fontSize: 13, fontWeight: FontWeight.w600, color: onSurface),
-      // Body / label → IBM Plex Sans (already applied via ibmPlexSansTextTheme)
     );
   }
 

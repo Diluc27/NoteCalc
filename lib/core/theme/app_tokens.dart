@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// All raw design token values, extracted 1-to-1 from the HTML design file.
 /// Every value here has a named counterpart in the CSS :root / [data-theme] blocks.

@@ -16,11 +16,7 @@ analyzer:
     - ios/**
     - scripts/**
     - lib/**/*.g.dart
-  errors:
-    # The Flutter 3.50 SDK in this environment deprecates package:flutter/material.dart
-    # in favour of package:material_ui/material_ui.dart, which is not available.
-    # Treat the resulting deprecated_member_use hints as non-fatal.
-    deprecated_member_use: ignore
+  # deprecated_member_use is no longer ignored: migrated to package:material_ui.
 
 linter:
   # The lint rules applied to this project can be customized in the

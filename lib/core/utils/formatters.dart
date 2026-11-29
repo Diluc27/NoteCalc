@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Formats a double as "1,234.00" (comma-separated, 2 decimal places).
 /// Spec: decimal separator is `.` only; no locale switching.
