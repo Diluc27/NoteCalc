@@ -3,7 +3,10 @@
 build/
 *.dart_tool/
 packages/
-pubspec.lock
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+# pubspec.lock is intentionally tracked so CI uses the same versions as local builds.
 
 # IDE
 .idea/
