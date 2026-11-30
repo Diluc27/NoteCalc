@@ -49,6 +49,18 @@ class NoteCalcColors extends ThemeExtension<NoteCalcColors> {
     danger2: AppTokens.darkDanger2,
   );
 
+  /// OLED variant of [dark] with a true-black background.
+  static const darkPureBlack = NoteCalcColors(
+    bg: AppTokens.blackBg,
+    surface2: AppTokens.blackSurface2,
+    text2: AppTokens.darkText2,
+    accent2: AppTokens.darkAccent2,
+    accentContrast: AppTokens.darkAccentContrast,
+    border: AppTokens.blackBorder,
+    danger: AppTokens.darkDanger,
+    danger2: AppTokens.darkDanger2,
+  );
+
   @override
   NoteCalcColors copyWith({
     Color? bg,

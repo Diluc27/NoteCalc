@@ -29,6 +29,14 @@ abstract final class AppTokens {
   static const darkDanger = Color(0xFFE08767);
   static const darkDanger2 = Color(0xFF3A241D);
 
+  // ── Pure black (OLED) dark palette ─────────────────────────────────────────
+  // Used when the "Pure black dark mode" setting is on. Only the background and
+  // neutral surfaces change; accents and text stay on the dark palette.
+  static const blackBg = Color(0xFF000000);
+  static const blackSurface = Color(0xFF0B0B0B);
+  static const blackSurface2 = Color(0xFF151515);
+  static const blackBorder = Color(0xFF262626);
+
   // ── Shape ──────────────────────────────────────────────────────────────────
   static const radiusCard = 18.0;
   static const radiusPanel = 16.0;

@@ -5,6 +5,7 @@ import 'app.dart';
 import 'data/db/app_database.dart';
 import 'data/providers/data_providers.dart';
 import 'data/repositories/notes_repository.dart';
+import 'features/notes/providers/notes_providers.dart';
 import 'features/settings/providers/settings_providers.dart';
 
 Future<void> main() async {
@@ -46,6 +47,10 @@ Future<void> main() async {
         ),
         reduceMotionOverrideProvider.overrideWith(
           () => ReduceMotionOverrideNotifier(initial.reduceMotionOverride),
+        ),
+        // Open the notes list on the configured default folder.
+        selectedFolderProvider.overrideWith(
+          () => SelectedFolderNotifier(initial.defaultFolderId),
         ),
       ],
       child: const NoteCalcApp(),

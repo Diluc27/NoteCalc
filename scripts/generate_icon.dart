@@ -28,7 +28,7 @@ void main() {
   _drawN(fgImg, fg);
   _saveToFile(fgImg, 'assets/icon/icon_fg.png');
 
-  print('✅  Icons written to assets/icon/');
+  stdout.writeln('Icons written to assets/icon/');
 }
 
 /// Draws a bold geometric "N" centred on [img] using [color].
@@ -70,5 +70,5 @@ void _saveToFile(Image img, String path) {
   final file = File(path);
   file.parent.createSync(recursive: true);
   file.writeAsBytesSync(encodePng(img));
-  print('  Wrote $path');
+  stdout.writeln('  Wrote $path');
 }

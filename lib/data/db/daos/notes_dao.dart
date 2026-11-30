@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../models/settings_enums.dart';
 import '../app_database.dart';
 import '../tables/notes_table.dart';
 
@@ -18,20 +19,51 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
         .replaceAll('_', '${_escape}_');
   }
 
+  // ── Ordering ────────────────────────────────────────────────────────────────
+
+  /// Builds the `ORDER BY` terms for the configured sort options.
+  ///
+  /// Title sorting is case-insensitive (SQLite `LOWER`), and every mode gets a
+  /// stable secondary term so notes with equal keys never jump around.
+  List<OrderingTerm Function($NotesTable)> _orderTerms(
+    SortBy sortBy,
+    SortDirection direction,
+  ) {
+    final mode =
+        direction == SortDirection.asc ? OrderingMode.asc : OrderingMode.desc;
+    final OrderingTerm Function($NotesTable) primary = switch (sortBy) {
+      SortBy.updated => (t) => OrderingTerm(expression: t.updatedAt, mode: mode),
+      SortBy.created => (t) => OrderingTerm(expression: t.createdAt, mode: mode),
+      SortBy.title => (t) => OrderingTerm(expression: t.title.lower(), mode: mode),
+    };
+    return [
+      primary,
+      (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+    ];
+  }
+
   // ── Active notes ────────────────────────────────────────────────────────────
 
-  /// Watch all non-trashed notes, most-recently-updated first.
-  Stream<List<Note>> watchAllNotes() => (select(notes)
-        ..where((t) => t.deletedAt.isNull())
-        ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
-      .watch();
+  /// Watch all non-trashed notes using the given sort options.
+  Stream<List<Note>> watchAllNotes({
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) =>
+      (select(notes)
+            ..where((t) => t.deletedAt.isNull())
+            ..orderBy(_orderTerms(sortBy, sortDirection)))
+          .watch();
 
-  /// Watch notes belonging to a single folder (excludes trashed).
-  Stream<List<Note>> watchNotesByFolder(int folderId) => (select(notes)
-        ..where((t) =>
-            t.folderId.equals(folderId) & t.deletedAt.isNull())
-        ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
-      .watch();
+  /// Watch notes belonging to a single folder (excludes trashed), sorted.
+  Stream<List<Note>> watchNotesByFolder(
+    int folderId, {
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) =>
+      (select(notes)
+            ..where((t) => t.folderId.equals(folderId) & t.deletedAt.isNull())
+            ..orderBy(_orderTerms(sortBy, sortDirection)))
+          .watch();
 
   /// Watch trashed notes.
   Stream<List<Note>> watchTrashNotes() => (select(notes)
