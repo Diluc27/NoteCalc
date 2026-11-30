@@ -51,3 +51,5 @@ prompts.txt
 loop-menu.bat
 .loop.lock
 .loop-stop
+loop-verify.txt
+loop-checkpoints.csv
