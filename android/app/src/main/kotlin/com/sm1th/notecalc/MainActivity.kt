@@ -1,4 +1,4 @@
-package com.sm1th.notecalc.notecalc
+package com.sm1th.notecalc
 
 import io.flutter.embedding.android.FlutterActivity
 

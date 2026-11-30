@@ -80,13 +80,14 @@ class NoteCalcApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final pureBlackDark = ref.watch(pureBlackDarkProvider);
 
     return MaterialApp.router(
       title: 'NoteCalc',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      darkTheme: pureBlackDark ? AppTheme.darkPureBlack : AppTheme.dark,
       routerConfig: _router,
     );
   }

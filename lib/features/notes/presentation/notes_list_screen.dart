@@ -12,6 +12,7 @@ import '../../../data/db/app_database.dart';
 import '../../../data/providers/data_providers.dart';
 import '../../folders/presentation/widgets/folder_widgets.dart';
 import '../../folders/providers/folders_providers.dart';
+import '../../settings/providers/settings_providers.dart';
 import '../providers/notes_providers.dart';
 
 class NotesListScreen extends ConsumerWidget {
@@ -143,9 +144,13 @@ class NotesListScreen extends ConsumerWidget {
   }
 
   Future<void> _createNote(BuildContext context, WidgetRef ref) async {
+    // A folder chip that is explicitly selected wins; otherwise new notes go
+    // into the default folder chosen in Settings.
+    final folderId = ref.read(selectedFolderProvider) ??
+        ref.read(defaultFolderIdProvider);
     final id = await ref
         .read(notesRepositoryProvider)
-        .createNote(title: '');
+        .createNote(title: '', folderId: folderId);
     if (context.mounted) context.push('/notes/$id');
   }
 }

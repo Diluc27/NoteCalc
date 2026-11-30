@@ -105,11 +105,42 @@ abstract final class AppTheme {
     return _buildTheme(cs, NoteCalcColors.dark, Brightness.dark);
   }
 
+  // ── Pure black dark theme (OLED) ───────────────────────────────────────────
+  /// Dark theme with a true-black background, used when the user enables the
+  /// "Pure black dark mode" setting.
+  static ThemeData get darkPureBlack {
+    final cs = ColorScheme.dark(
+      primary: AppTokens.darkAccent,
+      onPrimary: AppTokens.darkAccentContrast,
+      primaryContainer: AppTokens.darkAccent2,
+      onPrimaryContainer: AppTokens.darkAccent,
+      secondary: AppTokens.darkAccent,
+      onSecondary: AppTokens.darkAccentContrast,
+      surface: AppTokens.blackSurface,
+      onSurface: AppTokens.darkText,
+      surfaceContainerHighest: AppTokens.blackSurface2,
+      error: AppTokens.darkDanger,
+      onError: AppTokens.darkAccentContrast,
+      outline: AppTokens.blackBorder,
+    );
+    return _buildTheme(
+      cs,
+      NoteCalcColors.darkPureBlack,
+      Brightness.dark,
+      background: AppTokens.blackBg,
+    );
+  }
+
   // ── Shared builder ─────────────────────────────────────────────────────────
   static ThemeData _buildTheme(
-      ColorScheme cs, NoteCalcColors ncColors, Brightness brightness) {
+    ColorScheme cs,
+    NoteCalcColors ncColors,
+    Brightness brightness, {
+    Color? background,
+  }) {
     final isLight = brightness == Brightness.light;
-    final bgColor = isLight ? AppTokens.lightBg : AppTokens.darkBg;
+    final bgColor =
+        background ?? (isLight ? AppTokens.lightBg : AppTokens.darkBg);
     final textTheme = _buildTextTheme(cs.onSurface);
 
     return ThemeData(

@@ -1,15 +1,31 @@
 import 'package:drift/drift.dart';
 
 import '../db/app_database.dart';
+import '../models/settings_enums.dart';
 
 class NotesRepository {
   const NotesRepository(this._db);
   final AppDatabase _db;
 
-  Stream<List<Note>> watchAllNotes() => _db.notesDao.watchAllNotes();
+  Stream<List<Note>> watchAllNotes({
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) =>
+      _db.notesDao.watchAllNotes(
+        sortBy: sortBy,
+        sortDirection: sortDirection,
+      );
 
-  Stream<List<Note>> watchNotesByFolder(int folderId) =>
-      _db.notesDao.watchNotesByFolder(folderId);
+  Stream<List<Note>> watchNotesByFolder(
+    int folderId, {
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) =>
+      _db.notesDao.watchNotesByFolder(
+        folderId,
+        sortBy: sortBy,
+        sortDirection: sortDirection,
+      );
 
   Stream<List<Note>> watchTrashNotes() => _db.notesDao.watchTrashNotes();
   Stream<List<Note>> watchTrashedNotes() => _db.notesDao.watchTrashedNotes();
