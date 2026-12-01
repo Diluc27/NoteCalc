@@ -6,10 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/parsing/note_parser.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/notecalc_colors.dart';
+import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/amount_text.dart';
+import '../../../core/widgets/app_dialog.dart';
+import '../../../core/widgets/app_snack_bar.dart';
+import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/emoji_badge.dart';
 import '../../../data/providers/data_providers.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
@@ -190,38 +193,30 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   // ── Delete ────────────────────────────────────────────────────────────────
   Future<void> _deleteNote() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete note?'),
-        content: const Text('This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Delete',
-              style: TextStyle(color: context.nc.danger),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await AppDialog.confirm(
+      context,
+      title: 'Delete note?',
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       _saveTimer?.cancel();
       await ref.read(notesRepositoryProvider).deleteNote(widget.noteId);
       if (mounted) context.pop();
     }
   }
 
+  // ── Copy total ────────────────────────────────────────────────────────────
+  Future<void> _copyTotal() async {
+    await Clipboard.setData(ClipboardData(text: formatAmount(_total)));
+    if (mounted) AppSnackBar.show(context, message: 'Total copied');
+  }
+
   // ── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
 
     if (!_loaded) {
       return Scaffold(
@@ -230,72 +225,83 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       );
     }
 
+    final lineCount = _lines.where((l) => l.trim().isNotEmpty).length;
+
     return Scaffold(
-      appBar: _buildAppBar(context, cs, nc),
-      body: Column(
-        children: [
-          // ── Title ────────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-            child: TextField(
-              controller: _titleController,
-              style: AppTextStyles.display(
-                context: context,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Untitled',
-                hintStyle: AppTextStyles.display(
+      appBar: _buildAppBar(context),
+      body: ContentWidth(
+        child: Column(
+          children: [
+            // ── Borderless title ──────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: TextField(
+                controller: _titleController,
+                cursorColor: t.accent,
+                style: AppTypeScale.display(
                   context: context,
-                  fontSize: 20,
+                  fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: nc.text2,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Untitled',
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  hintStyle: AppTypeScale.display(
+                    context: context,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: t.textSecondary.withValues(alpha: 0.65),
+                  ),
+                ),
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => _scheduleSave(),
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) {
+                  if (_lineFocusNodes.isNotEmpty) {
+                    _lineFocusNodes.first.requestFocus();
+                  }
+                },
+              ),
+            ),
+
+            // ── Lines ─────────────────────────────────────────────────────
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                child: Column(
+                  children: [
+                    for (int i = 0; i < _lines.length; i++)
+                      _buildLineRow(context, i),
+                    // Tap-to-add new line at the bottom
+                    GestureDetector(
+                      onTap: () => _insertLineAfter(_lines.length - 1, ''),
+                      behavior: HitTestBehavior.opaque,
+                      child: const SizedBox(height: 64, width: double.infinity),
+                    ),
+                  ],
                 ),
               ),
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => _scheduleSave(),
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) {
-                if (_lineFocusNodes.isNotEmpty) {
-                  _lineFocusNodes.first.requestFocus();
-                }
-              },
             ),
-          ),
-
-          // ── Lines ────────────────────────────────────────────────────────
-          Expanded(
-            child: SingleChildScrollView(
-              padding:
-                  const EdgeInsets.only(left: 18, right: 18, bottom: 120),
-              child: Column(
-                children: [
-                  for (int i = 0; i < _lines.length; i++)
-                    _buildLineRow(context, i, nc, cs),
-                  // Tap-to-add new line at the bottom
-                  GestureDetector(
-                    onTap: () => _insertLineAfter(_lines.length - 1, ''),
-                    behavior: HitTestBehavior.opaque,
-                    child: const SizedBox(height: 60, width: double.infinity),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
 
       // ── Sticky total bar ─────────────────────────────────────────────────
-      bottomNavigationBar: _TotalBar(total: _total),
+      bottomNavigationBar: _TotalBar(
+        total: _total,
+        lineCount: lineCount,
+        onCopy: _copyTotal,
+      ),
     );
   }
 
-  AppBar _buildAppBar(
-      BuildContext context, ColorScheme cs, NoteCalcColors nc) {
+  AppBar _buildAppBar(BuildContext context) {
+    final t = context.tokens;
+
     return AppBar(
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded),
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
         onPressed: () async {
           _saveTimer?.cancel();
           await _save();
@@ -308,64 +314,75 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       actions: [
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert_rounded),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: t.outline),
+          ),
           onSelected: (v) {
             if (v == 'delete') _deleteNote();
           },
           itemBuilder: (ctx) => [
-            const PopupMenuItem(
+            PopupMenuItem(
               value: 'delete',
-              child: Text('Delete note'),
+              child: Row(
+                children: [
+                  Icon(Icons.delete_outline_rounded,
+                      size: 18, color: t.negative),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Delete note',
+                    style: AppTypeScale.body(
+                      context: ctx,
+                      fontSize: 14,
+                      color: t.negative,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
+        const SizedBox(width: 4),
       ],
     );
   }
 
-  Widget _buildLineRow(
-      BuildContext context, int i, NoteCalcColors nc, ColorScheme cs) {
+  Widget _buildLineRow(BuildContext context, int i) {
+    final t = context.tokens;
     final parsed = parseLine(_lines[i]);
 
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: nc.border, width: 1, style: BorderStyle.solid),
-        ),
+        border: Border(bottom: BorderSide(color: t.outline)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Emoji column (fixed width)
-          SizedBox(
-            width: 32,
-            child: parsed.emoji != null
-                ? Text(
-                    parsed.emoji!,
-                    style: const TextStyle(fontSize: 17),
-                  )
-                : null,
-          ),
+          // Fixed 36 px emoji slot keeps every line aligned.
+          EmojiBadge(emoji: parsed.emoji, size: 36),
 
           // Text input (expands)
           Expanded(
             child: Focus(
-              onKeyEvent: (node, event) =>
-                  _onLineKeyEvent(i, node, event),
+              onKeyEvent: (node, event) => _onLineKeyEvent(i, node, event),
               child: TextField(
                 controller: _lineControllers[i],
                 focusNode: _lineFocusNodes[i],
-                style: AppTextStyles.body(
+                cursorColor: t.accent,
+                style: AppTypeScale.body(
                   context: context,
-                  fontSize: 15,
+                  fontSize: 15.5,
+                  height: 1.45,
                 ),
                 decoration: InputDecoration(
                   hintText: i == 0 ? 'coffee 150…' : '',
-                  hintStyle: AppTextStyles.body(
+                  isDense: true,
+                  hintStyle: AppTypeScale.body(
                     context: context,
-                    fontSize: 15,
-                    color: nc.text2,
+                    fontSize: 15.5,
+                    color: t.textSecondary.withValues(alpha: 0.65),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 textCapitalization: TextCapitalization.sentences,
                 keyboardType: TextInputType.multiline,
@@ -377,29 +394,20 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ),
           ),
 
-          // Amount column (fixed width, mono)
+          // Right-aligned amount column in tabular figures. Lines without a
+          // parseable amount stay quiet instead of showing a placeholder.
           SizedBox(
-            width: 80,
+            width: 96,
             child: parsed.hasAmount
-                ? Text(
-                    formatAmount(parsed.amount!),
+                ? AmountText(
+                    parsed.amount!,
                     textAlign: TextAlign.right,
-                    style: AppTextStyles.mono(
-                      context: context,
-                      fontSize: 14.5,
-                      color: parsed.amount! < 0 ? nc.danger : cs.primary,
-                    ),
+                    fontSize: 14.5,
+                    color: parsed.amount! < 0 ? t.negative : t.textPrimary,
                   )
-                : Text(
-                    '—',
-                    textAlign: TextAlign.right,
-                    style: AppTextStyles.mono(
-                      context: context,
-                      fontSize: 14,
-                      color: nc.text2,
-                    ),
-                  ),
+                : const SizedBox.shrink(),
           ),
+          const SizedBox(width: 4),
         ],
       ),
     );
@@ -408,57 +416,106 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
 // ── Sticky total bar ─────────────────────────────────────────────────────────
 class _TotalBar extends StatelessWidget {
-  const _TotalBar({required this.total});
+  const _TotalBar({
+    required this.total,
+    required this.lineCount,
+    required this.onCopy,
+  });
+
   final double total;
+  final int lineCount;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
+    // Above ~150% text the right-hand stats and the total no longer fit side
+    // by side, so the line count moves next to the "Total" label instead.
+    final stackStats = MediaQuery.textScalerOf(context).scale(16) > 22;
 
-    return SafeArea(
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          border: Border.all(color: nc.border),
-          borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
+    final totalBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (stackStats)
+          Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [_label(context, t), _lineCount(context, t)],
+          )
+        else
+          _label(context, t),
+        const SizedBox(height: 2),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: AmountText(
+            total,
+            key: ValueKey(total),
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: t.accent,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        child: Row(
-          children: [
-            Text(
-              'Total',
-              style: AppTextStyles.display(
-                context: context,
-                fontSize: 13,
-                color: nc.text2,
-              ),
-            ),
-            const Spacer(),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Text(
-                formatAmount(total),
-                key: ValueKey(total),
-                style: AppTextStyles.mono(
-                  context: context,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: cs.primary,
+      ],
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surfaceRaised,
+        border: Border(top: BorderSide(color: t.outline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: ContentWidth(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+            child: Row(
+              children: [
+                Expanded(child: totalBlock),
+                if (!stackStats) ...[
+                  const SizedBox(width: 12),
+                  _lineCount(context, t),
+                ],
+                const SizedBox(width: 10),
+                IconButton(
+                  onPressed: onCopy,
+                  tooltip: 'Copy total',
+                  style: IconButton.styleFrom(
+                    backgroundColor: t.surfaceSunken,
+                    foregroundColor: t.accent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(t.radius10),
+                    ),
+                  ),
+                  icon: const Icon(Icons.copy_rounded, size: 18),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _label(BuildContext context, AppDesignTokens t) => Text(
+        'Total',
+        style: AppTypeScale.label(
+          context: context,
+          fontSize: 11.5,
+          color: t.textSecondary,
+          letterSpacing: 0.8,
+        ),
+      );
+
+  Widget _lineCount(BuildContext context, AppDesignTokens t) => Text(
+        '$lineCount ${lineCount == 1 ? 'line' : 'lines'}',
+        style: AppTypeScale.body(
+          context: context,
+          fontSize: 12.5,
+          color: t.textSecondary,
+        ),
+      );
 }
