@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/notecalc_colors.dart';
 
 /// App opening animation — fades + scales in the NoteCalc wordmark,
@@ -90,8 +91,8 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Center(
                     child: Text(
                       'N',
-                      style: TextStyle(
-                        fontFamily: 'SpaceGrotesk',
+                      style: AppTextStyles.display(
+                        context: context,
                         fontSize: 38,
                         fontWeight: FontWeight.w700,
                         color: cs.onPrimary,

@@ -1,146 +1,134 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import 'app_tokens.dart';
+import 'tokens/app_design_tokens.dart';
 import 'notecalc_colors.dart';
 
 /// Builds the full [ThemeData] for light and dark modes, wiring Material 3
-/// ColorScheme, typography (Space Grotesk / IBM Plex Sans / IBM Plex Mono),
-/// component overrides, and the [NoteCalcColors] extension — all from the
-/// tokens in [AppTokens].
+/// ColorScheme, the Inter type scale, component overrides and the
+/// [AppDesignTokens] / [NoteCalcColors] extensions — all from the design
+/// tokens. Fonts are bundled assets (Inter), so there are no network font
+/// requests.
 abstract final class AppTheme {
-  // ── Typography ─────────────────────────────────────────────────────────────
-  // Space Grotesk → display / title roles
-  // IBM Plex Sans → body / label roles
-  // IBM Plex Mono → number display (applied per-widget via AppTextStyles)
+  // ── Typography ─────────────────────────────────────────────────────────
+  // Inter for every role; amounts use tabular figures via [AppTypeScale.amount].
 
   static TextTheme _buildTextTheme(Color onSurface) {
-    // GoogleFonts returns a flutter/material TextTheme; map it onto the
-    // material_ui TextTheme (same field set) so the rest of the app uses the
-    // migrated package.
-    final base = GoogleFonts.ibmPlexSansTextTheme().apply(
-      bodyColor: onSurface,
-      displayColor: onSurface,
-    );
     return TextTheme(
-      displayLarge: base.displayLarge,
-      displayMedium: base.displayMedium,
-      displaySmall: base.displaySmall,
-      headlineLarge: base.headlineLarge,
-      headlineMedium: base.headlineMedium,
-      headlineSmall: base.headlineSmall,
-      titleLarge: base.titleLarge,
-      titleMedium: base.titleMedium,
-      titleSmall: base.titleSmall,
-      bodyLarge: base.bodyLarge,
-      bodyMedium: base.bodyMedium,
-      bodySmall: base.bodySmall,
-      labelLarge: base.labelLarge,
-      labelMedium: base.labelMedium,
-      labelSmall: base.labelSmall,
-    ).copyWith(
-      // Titles -> Space Grotesk
-      displayLarge: GoogleFonts.spaceGrotesk(
-          fontSize: 32, fontWeight: FontWeight.w700, color: onSurface),
-      displayMedium: GoogleFonts.spaceGrotesk(
-          fontSize: 26, fontWeight: FontWeight.w700, color: onSurface),
-      displaySmall: GoogleFonts.spaceGrotesk(
-          fontSize: 22, fontWeight: FontWeight.w600, color: onSurface),
-      headlineLarge: GoogleFonts.spaceGrotesk(
-          fontSize: 20, fontWeight: FontWeight.w600, color: onSurface),
-      headlineMedium: GoogleFonts.spaceGrotesk(
-          fontSize: 17, fontWeight: FontWeight.w600, color: onSurface),
-      headlineSmall: GoogleFonts.spaceGrotesk(
-          fontSize: 15, fontWeight: FontWeight.w600, color: onSurface),
-      titleLarge: GoogleFonts.spaceGrotesk(
-          fontSize: 15.5, fontWeight: FontWeight.w600, color: onSurface),
-      titleMedium: GoogleFonts.spaceGrotesk(
-          fontSize: 14, fontWeight: FontWeight.w600, color: onSurface),
-      titleSmall: GoogleFonts.spaceGrotesk(
-          fontSize: 13, fontWeight: FontWeight.w600, color: onSurface),
+      displayLarge: AppTypeScale.display(
+        fontSize: 32, fontWeight: FontWeight.w700, color: onSurface),
+      displayMedium: AppTypeScale.display(
+        fontSize: 26, fontWeight: FontWeight.w700, color: onSurface),
+      displaySmall: AppTypeScale.display(
+        fontSize: 22, fontWeight: FontWeight.w600, color: onSurface),
+      headlineLarge: AppTypeScale.display(
+        fontSize: 20, fontWeight: FontWeight.w600, color: onSurface),
+      headlineMedium: AppTypeScale.display(
+        fontSize: 17, fontWeight: FontWeight.w600, color: onSurface),
+      headlineSmall: AppTypeScale.display(
+        fontSize: 15, fontWeight: FontWeight.w600, color: onSurface),
+      titleLarge: AppTypeScale.title(
+        fontSize: 15.5, fontWeight: FontWeight.w600, color: onSurface),
+      titleMedium: AppTypeScale.title(
+        fontSize: 14, fontWeight: FontWeight.w600, color: onSurface),
+      titleSmall: AppTypeScale.title(
+        fontSize: 13, fontWeight: FontWeight.w600, color: onSurface),
+      bodyLarge: AppTypeScale.body(
+        fontSize: 15, fontWeight: FontWeight.w400, color: onSurface),
+      bodyMedium: AppTypeScale.body(
+        fontSize: 14, fontWeight: FontWeight.w400, color: onSurface),
+      bodySmall: AppTypeScale.body(
+        fontSize: 12.5, fontWeight: FontWeight.w400, color: onSurface),
+      labelLarge: AppTypeScale.label(
+        fontSize: 13.5, fontWeight: FontWeight.w600, color: onSurface),
+      labelMedium: AppTypeScale.label(
+        fontSize: 13, fontWeight: FontWeight.w600, color: onSurface),
+      labelSmall: AppTypeScale.label(
+        fontSize: 12, fontWeight: FontWeight.w600, color: onSurface),
     );
   }
 
-  // ── Shared shape ───────────────────────────────────────────────────────────
+  // ── Shared shape ───────────────────────────────────────────────────────
   static const _cardShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(AppTokens.radiusCard)),
+    borderRadius: BorderRadius.all(Radius.circular(20)), // tokens.radius20
   );
 
-  // ── Light theme ────────────────────────────────────────────────────────────
+  // ── Light theme ────────────────────────────────────────────────────────
   static ThemeData get light {
+    final tokens = AppDesignTokens.light();
     final cs = ColorScheme.light(
-      primary: AppTokens.lightAccent,
-      onPrimary: AppTokens.lightAccentContrast,
-      primaryContainer: AppTokens.lightAccent2,
-      onPrimaryContainer: AppTokens.lightAccent,
-      secondary: AppTokens.lightAccent,
-      onSecondary: AppTokens.lightAccentContrast,
-      surface: AppTokens.lightSurface,
-      onSurface: AppTokens.lightText,
-      // Use bg as the "scaffold" background
-      surfaceContainerHighest: AppTokens.lightSurface2,
-      error: AppTokens.lightDanger,
+      primary: tokens.accent,
+      onPrimary: tokens.onAccent,
+      primaryContainer: tokens.surfaceRaised,
+      onPrimaryContainer: tokens.accent,
+      secondary: tokens.accent,
+      onSecondary: tokens.onAccent,
+      surface: tokens.surface,
+      onSurface: tokens.textPrimary,
+      surfaceContainerHighest: tokens.surfaceRaised,
+      error: tokens.negative,
       onError: Colors.white,
-      outline: AppTokens.lightBorder,
+      outline: tokens.outline,
     );
-    return _buildTheme(cs, NoteCalcColors.light, Brightness.light);
+    return _buildTheme(cs, NoteCalcColors.light, Brightness.light, tokens);
   }
 
-  // ── Dark theme ─────────────────────────────────────────────────────────────
+  // ── Dark theme ─────────────────────────────────────────────────────────
   static ThemeData get dark {
+    final tokens = AppDesignTokens.dark();
     final cs = ColorScheme.dark(
-      primary: AppTokens.darkAccent,
-      onPrimary: AppTokens.darkAccentContrast,
-      primaryContainer: AppTokens.darkAccent2,
-      onPrimaryContainer: AppTokens.darkAccent,
-      secondary: AppTokens.darkAccent,
-      onSecondary: AppTokens.darkAccentContrast,
-      surface: AppTokens.darkSurface,
-      onSurface: AppTokens.darkText,
-      surfaceContainerHighest: AppTokens.darkSurface2,
-      error: AppTokens.darkDanger,
-      onError: AppTokens.darkAccentContrast,
-      outline: AppTokens.darkBorder,
+      primary: tokens.accent,
+      onPrimary: tokens.onAccent,
+      primaryContainer: tokens.surfaceRaised,
+      onPrimaryContainer: tokens.accent,
+      secondary: tokens.accent,
+      onSecondary: tokens.onAccent,
+      surface: tokens.surface,
+      onSurface: tokens.textPrimary,
+      surfaceContainerHighest: tokens.surfaceRaised,
+      error: tokens.negative,
+      onError: tokens.onAccent,
+      outline: tokens.outline,
     );
-    return _buildTheme(cs, NoteCalcColors.dark, Brightness.dark);
+    return _buildTheme(cs, NoteCalcColors.dark, Brightness.dark, tokens);
   }
 
-  // ── Pure black dark theme (OLED) ───────────────────────────────────────────
-  /// Dark theme with a true-black background, used when the user enables the
-  /// "Pure black dark mode" setting.
+  // ── Pure black dark theme (OLED) ───────────────────────────────────────
   static ThemeData get darkPureBlack {
+    final tokens = AppDesignTokens.pureBlack();
     final cs = ColorScheme.dark(
-      primary: AppTokens.darkAccent,
-      onPrimary: AppTokens.darkAccentContrast,
-      primaryContainer: AppTokens.darkAccent2,
-      onPrimaryContainer: AppTokens.darkAccent,
-      secondary: AppTokens.darkAccent,
-      onSecondary: AppTokens.darkAccentContrast,
-      surface: AppTokens.blackSurface,
-      onSurface: AppTokens.darkText,
-      surfaceContainerHighest: AppTokens.blackSurface2,
-      error: AppTokens.darkDanger,
-      onError: AppTokens.darkAccentContrast,
-      outline: AppTokens.blackBorder,
+      primary: tokens.accent,
+      onPrimary: tokens.onAccent,
+      primaryContainer: tokens.surfaceRaised,
+      onPrimaryContainer: tokens.accent,
+      secondary: tokens.accent,
+      onSecondary: tokens.onAccent,
+      surface: tokens.surface,
+      onSurface: tokens.textPrimary,
+      surfaceContainerHighest: tokens.surfaceRaised,
+      error: tokens.negative,
+      onError: tokens.onAccent,
+      outline: tokens.outline,
     );
     return _buildTheme(
       cs,
       NoteCalcColors.darkPureBlack,
       Brightness.dark,
-      background: AppTokens.blackBg,
+      tokens,
+      background: tokens.surfaceSunken, // true black
     );
   }
 
-  // ── Shared builder ─────────────────────────────────────────────────────────
+  // ── Shared builder ─────────────────────────────────────────────────────
   static ThemeData _buildTheme(
     ColorScheme cs,
     NoteCalcColors ncColors,
-    Brightness brightness, {
+    Brightness brightness,
+    AppDesignTokens tokens, {
     Color? background,
   }) {
     final isLight = brightness == Brightness.light;
     final bgColor =
-        background ?? (isLight ? AppTokens.lightBg : AppTokens.darkBg);
+        background ?? (isLight ? tokens.surface : tokens.surfaceSunken);
     final textTheme = _buildTextTheme(cs.onSurface);
 
     return ThemeData(
@@ -148,24 +136,24 @@ abstract final class AppTheme {
       colorScheme: cs,
       scaffoldBackgroundColor: bgColor,
       textTheme: textTheme,
-      extensions: [ncColors],
+      extensions: [
+        ncColors,
+        tokens, // semantic design tokens available via context.tokens
+      ],
 
-      // ── AppBar ────────────────────────────────────────────────────────────
+      // ── AppBar ─────────────────────────────────────────────────────────
       appBarTheme: AppBarTheme(
         backgroundColor: bgColor,
         foregroundColor: cs.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: GoogleFonts.spaceGrotesk(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-          color: cs.onSurface,
-        ),
+        titleTextStyle: AppTypeScale.title(
+          fontSize: 17, fontWeight: FontWeight.w600, color: cs.onSurface),
         iconTheme: IconThemeData(color: cs.onSurface),
       ),
 
-      // ── Card ──────────────────────────────────────────────────────────────
+      // ── Card ───────────────────────────────────────────────────────────
       cardTheme: CardThemeData(
         color: cs.surface,
         surfaceTintColor: Colors.transparent,
@@ -174,13 +162,12 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
       ),
 
-      // ── FloatingActionButton ─────────────────────────────────────────────
+      // ── FloatingActionButton ──────────────────────────────────────────
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: cs.primary,
         foregroundColor: cs.onPrimary,
         shape: const RoundedRectangleBorder(
-          borderRadius:
-              BorderRadius.all(Radius.circular(AppTokens.radiusFab)),
+          borderRadius: BorderRadius.all(Radius.circular(20)),
         ),
         elevation: 0,
         focusElevation: 0,
@@ -188,20 +175,21 @@ abstract final class AppTheme {
         highlightElevation: 0,
       ),
 
-      // ── Chip ──────────────────────────────────────────────────────────────
+      // ── Chip ───────────────────────────────────────────────────────────
       chipTheme: ChipThemeData(
         backgroundColor: cs.surface,
         selectedColor: cs.primary,
         side: BorderSide(color: ncColors.border),
         shape: const StadiumBorder(),
-        labelStyle: GoogleFonts.ibmPlexSans(
+        labelStyle: AppTypeScale.label(
           fontSize: 12.5,
           fontWeight: FontWeight.w500,
+          color: cs.onSurface,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       ),
 
-      // ── InputDecoration ───────────────────────────────────────────────────
+      // ── InputDecoration ────────────────────────────────────────────────
       inputDecorationTheme: InputDecorationTheme(
         filled: false,
         border: InputBorder.none,
@@ -210,34 +198,34 @@ abstract final class AppTheme {
         hintStyle: TextStyle(color: ncColors.text2),
       ),
 
-      // ── BottomSheet ───────────────────────────────────────────────────────
+      // ── BottomSheet ────────────────────────────────────────────────────
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: cs.surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppTokens.radiusSheet),
+            top: Radius.circular(22),
           ),
         ),
         elevation: 0,
       ),
 
-      // ── ListTile ─────────────────────────────────────────────────────────
+      // ── ListTile ──────────────────────────────────────────────────────
       listTileTheme: ListTileThemeData(
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-        minVerticalPadding: 13,
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+        minVerticalPadding: 14,
         tileColor: cs.surface,
       ),
 
-      // ── Divider ───────────────────────────────────────────────────────────
+      // ── Divider ────────────────────────────────────────────────────────
       dividerTheme: DividerThemeData(
         color: ncColors.border,
         thickness: 1,
         space: 0,
       ),
 
-      // ── SegmentedButton ───────────────────────────────────────────────────
+      // ── SegmentedButton ────────────────────────────────────────────────
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -251,13 +239,13 @@ abstract final class AppTheme {
           side: WidgetStateProperty.all(BorderSide.none),
           shape: WidgetStateProperty.all(
             const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(9)),
+              borderRadius: BorderRadius.all(Radius.circular(10)),
             ),
           ),
         ),
       ),
 
-      // ── TextButton / ElevatedButton ───────────────────────────────────────
+      // ── TextButton / ElevatedButton ────────────────────────────────────
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: cs.primary,
@@ -266,10 +254,12 @@ abstract final class AppTheme {
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(13)),
           ),
-          textStyle: GoogleFonts.spaceGrotesk(
-              fontSize: 13.5, fontWeight: FontWeight.w600),
-          padding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          textStyle: AppTypeScale.label(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: cs.onPrimary,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         ),
       ),
 
@@ -279,12 +269,15 @@ abstract final class AppTheme {
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(13)),
           ),
-          textStyle: GoogleFonts.spaceGrotesk(
-              fontSize: 13.5, fontWeight: FontWeight.w600),
+          textStyle: AppTypeScale.label(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: cs.primary,
+          ),
         ),
       ),
 
-      // ── Switch ────────────────────────────────────────────────────────────
+      // ── Switch ─────────────────────────────────────────────────────────
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.all(Colors.white),
         trackColor: WidgetStateProperty.resolveWith((states) {
