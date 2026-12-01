@@ -1,43 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_tokens.dart';
-import '../theme/notecalc_colors.dart';
-import '../theme/app_text_styles.dart';
+import '../parsing/line_parser.dart';
+import '../theme/tokens/app_design_tokens.dart';
 import '../utils/formatters.dart';
 import '../../data/db/app_database.dart';
+import 'amount_text.dart';
+import 'app_card.dart';
+import 'total_pill.dart';
 
-// ── Minimal preview-line parser ───────────────────────────────────────────────
-// A lightweight subset of the full parsing engine (Step 5).
-// Extracts the LAST number from a line; the rest is the display text.
-// The full parser will add emoji matching and debounce — this is preview-only.
-class _PreviewLine {
-  const _PreviewLine(this.text, this.amount);
-  final String text;
-  final String? amount; // null when the line has no parseable number
-}
-
-List<_PreviewLine> _parsePreview(String content) {
-  final lines = content
-      .split('\n')
-      .where((l) => l.trim().isNotEmpty)
-      .toList();
-
-  return lines.map((line) {
-    final matches =
-        RegExp(r'-?\d+(?:\.\d{1,2})?').allMatches(line);
-    if (matches.isEmpty) return _PreviewLine(line.trim(), null);
-    final match = matches.last;
-    final numStr = match.group(0)!;
-    final text = line.replaceFirst(numStr, '').trim();
-    final value = double.tryParse(numStr);
-    return _PreviewLine(
-      text.isEmpty ? '—' : text,
-      value != null ? formatAmount(value) : null,
-    );
-  }).toList();
-}
-
-// ── NoteCard ─────────────────────────────────────────────────────────────────
+/// A ledger-style note card: title, a two-line preview with emojis, the
+/// relative edit date and the note's running total in a [TotalPill].
 class NoteCard extends StatelessWidget {
   const NoteCard({
     super.key,
@@ -54,38 +26,32 @@ class NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
 
-    final previewLines = _parsePreview(note.content);
-    final visibleLines = previewLines.take(2).toList();
-    final extraCount = (previewLines.length - 2).clamp(0, 999);
+    final parsed = note.content
+        .split('\n')
+        .where((line) => line.trim().isNotEmpty)
+        .map(parseLine)
+        .toList();
+    final visible = parsed.take(2).toList();
+    final extraCount = (parsed.length - 2).clamp(0, 999);
 
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: AppTokens.paddingCard,
-        decoration: BoxDecoration(
-          color: cs.surface,
-          border: Border.all(color: nc.border),
-          borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header ──────────────────────────────────────────────────────
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Text(
                     note.title.isEmpty ? 'Untitled' : note.title,
-                    style: AppTextStyles.display(
-                      context: context,
-                      fontSize: 15.5,
-                    ),
+                    style: AppTypeScale.title(context: context, fontSize: 15.5),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -93,30 +59,57 @@ class NoteCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Text(
                   timeAgo(note.updatedAt),
-                  style: AppTextStyles.body(
+                  style: AppTypeScale.body(
                     context: context,
                     fontSize: 11.5,
-                    color: nc.text2,
+                    color: t.textSecondary,
                   ),
                 ),
               ],
             ),
-
-            // ── Preview lines ────────────────────────────────────────────────
-            if (visibleLines.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              ...visibleLines.map(
-                (line) => Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
+            if (note.isPinned) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(Icons.push_pin_rounded, size: 12, color: t.accent),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Pinned',
+                    style: AppTypeScale.label(
+                      context: context,
+                      fontSize: 10.5,
+                      color: t.accent,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (visible.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final line in visible)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
                     children: [
+                      SizedBox(
+                        width: 20,
+                        child: line.emoji == null
+                            ? null
+                            : Text(
+                                line.emoji!,
+                                style: const TextStyle(fontSize: 13.5),
+                              ),
+                      ),
                       Expanded(
                         child: Text(
-                          line.text,
-                          style: AppTextStyles.body(
+                          line.displayText.isEmpty
+                              ? '—'
+                              : line.displayText,
+                          style: AppTypeScale.body(
                             context: context,
                             fontSize: 12.5,
-                            color: nc.text2,
+                            color: t.textSecondary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -124,96 +117,60 @@ class NoteCard extends StatelessWidget {
                       ),
                       if (line.amount != null) ...[
                         const SizedBox(width: 8),
-                        Text(
+                        AmountText(
                           line.amount!,
-                          style: AppTextStyles.mono(
-                            context: context,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: nc.text2,
-                          ),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: t.textSecondary,
                         ),
                       ],
                     ],
                   ),
                 ),
-              ),
               if (extraCount > 0)
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.only(top: 2, left: 20),
                   child: Text(
                     '+$extraCount more line${extraCount == 1 ? '' : 's'}',
-                    style: AppTextStyles.body(
+                    style: AppTypeScale.body(
                       context: context,
                       fontSize: 11.5,
-                      color: nc.text2,
+                      color: t.textSecondary,
                     ),
                   ),
                 ),
             ],
-
-            // ── Footer ──────────────────────────────────────────────────────
             const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: nc.border)),
+            Container(height: 1, color: t.outline),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: folder == null
+                        ? t.textSecondary
+                        : folderDotColor(folder!.id),
+                  ),
                 ),
-                padding: const EdgeInsets.only(top: 10),
-                child: Row(
-                  children: [
-                    // Folder tag
-                    if (folder != null) ...[
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: folderDotColor(folder!.id),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        folder!.name,
-                        style: AppTextStyles.body(
-                          context: context,
-                          fontSize: 12,
-                          color: nc.text2,
-                        ),
-                      ),
-                    ] else ...[
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: nc.text2,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Unfiled',
-                        style: AppTextStyles.body(
-                          context: context,
-                          fontSize: 12,
-                          color: nc.text2,
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    // Running total
-                    Text(
-                      formatAmount(note.total),
-                      style: AppTextStyles.mono(
-                        context: context,
-                        fontSize: 15,
-                        color: cs.primary,
-                      ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    folder?.name ?? 'Unfiled',
+                    style: AppTypeScale.body(
+                      context: context,
+                      fontSize: 12,
+                      color: t.textSecondary,
                     ),
-                  ],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                TotalPill(note.total),
+              ],
             ),
           ],
         ),
