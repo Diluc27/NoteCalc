@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/theme/notecalc_colors.dart';
+import '../../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/emoji_badge.dart';
 import '../../../../data/db/app_database.dart';
 
 // ── New / rename sheet ────────────────────────────────────────────────────────
@@ -15,20 +16,16 @@ Future<String?> showFolderNameSheet(
   String? initialName,
   required String title,
 }) {
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => _FolderNameSheet(
-      initialName: initialName,
-      title: title,
-    ),
+  return AppBottomSheet.show<String>(
+    context,
+    title: title,
+    builder: (ctx) => _FolderNameSheet(initialName: initialName),
   );
 }
 
 class _FolderNameSheet extends StatefulWidget {
-  const _FolderNameSheet({this.initialName, required this.title});
+  const _FolderNameSheet({this.initialName});
   final String? initialName;
-  final String title;
 
   @override
   State<_FolderNameSheet> createState() => _FolderNameSheetState();
@@ -56,60 +53,43 @@ class _FolderNameSheetState extends State<_FolderNameSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final t = context.tokens;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, 0, 18, 18 + bottom),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Grabber
-          Center(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 12),
-              width: 34,
-              height: 4,
-              decoration: BoxDecoration(
-                color: nc.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          Text(
-            widget.title,
-            style: AppTextStyles.display(context: context, fontSize: 15),
-          ),
-          const SizedBox(height: 12),
           TextField(
             controller: _ctrl,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _submit(),
+            cursorColor: t.accent,
             decoration: InputDecoration(
               hintText: 'Folder name',
-              hintStyle:
-                  AppTextStyles.body(context: context, color: nc.text2),
+              hintStyle: AppTypeScale.body(
+                context: context,
+                color: t.textSecondary,
+              ),
               filled: true,
-              fillColor: nc.surface2,
+              fillColor: t.surfaceSunken,
               border: OutlineInputBorder(
-                borderRadius:
-                    BorderRadius.circular(AppTokens.radiusIconBtn),
+                borderRadius: BorderRadius.circular(t.radius10),
                 borderSide: BorderSide.none,
               ),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: FilledButton(
               onPressed: _submit,
-              child: Text(
-                  widget.initialName == null ? 'Create folder' : 'Save'),
+              child: Text(widget.initialName == null ? 'Create folder' : 'Save'),
             ),
           ),
         ],
@@ -118,8 +98,10 @@ class _FolderNameSheetState extends State<_FolderNameSheet> {
   }
 }
 
-// ── Folder row ────────────────────────────────────────────────────────────────
+// ── Folder card ───────────────────────────────────────────────────────────────
 
+/// A folder represented as a card: emoji tile, name, note count and a color
+/// dot derived deterministically from the folder id.
 class FolderRow extends StatelessWidget {
   const FolderRow({
     super.key,
@@ -138,119 +120,107 @@ class FolderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
     final swatchColor = folderSwatchColor(folder.id);
     final dotColor = folderDotColor(folder.id);
 
-    return InkWell(
+    return AppCard(
       onTap: onTap,
-      borderRadius: BorderRadius.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(
-          children: [
-            // Colored swatch
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: swatchColor,
-                borderRadius: BorderRadius.circular(AppTokens.radiusIconBtn),
-              ),
-              child: Center(
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                  ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Row(
+        children: [
+          EmojiBadge(
+            emoji: folder.emoji ?? '📁',
+            size: 42,
+            filled: true,
+            background: swatchColor.withValues(alpha: 0.55),
+            semanticLabel: 'Folder ${folder.name}',
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  folder.name,
+                  style: AppTypeScale.title(context: context, fontSize: 14.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Name + count
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    folder.name,
-                    style: AppTextStyles.body(
-                      context: context,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '$noteCount ${noteCount == 1 ? 'note' : 'notes'}',
-                    style: AppTextStyles.body(
-                      context: context,
-                      fontSize: 12.5,
-                      color: nc.text2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Kebab menu
-            PopupMenuButton<_FolderAction>(
-              icon: Icon(Icons.more_vert_rounded,
-                  color: nc.text2, size: 20),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: nc.border),
-              ),
-              elevation: 4,
-              onSelected: (action) {
-                switch (action) {
-                  case _FolderAction.rename:
-                    onRename();
-                  case _FolderAction.delete:
-                    onDelete();
-                }
-              },
-              itemBuilder: (ctx) => [
-                PopupMenuItem(
-                  value: _FolderAction.rename,
-                  child: Row(
-                    children: [
-                      Icon(Icons.edit_rounded,
-                          size: 18, color: cs.onSurface),
-                      const SizedBox(width: 10),
-                      Text('Rename',
-                          style: AppTextStyles.body(
-                              context: context, fontSize: 14)),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _FolderAction.delete,
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline_rounded,
-                          size: 18, color: nc.danger),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Delete',
-                        style: AppTextStyles.body(
-                          context: context,
-                          fontSize: 14,
-                          color: nc.danger,
-                        ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$noteCount ${noteCount == 1 ? 'note' : 'notes'}',
+                      style: AppTypeScale.body(
+                        context: context,
+                        fontSize: 12.5,
+                        color: t.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          PopupMenuButton<_FolderAction>(
+            icon: Icon(Icons.more_vert_rounded, color: t.textSecondary, size: 20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(t.radius14),
+              side: BorderSide(color: t.outline),
+            ),
+            onSelected: (action) {
+              switch (action) {
+                case _FolderAction.rename:
+                  onRename();
+                case _FolderAction.delete:
+                  onDelete();
+              }
+            },
+            itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: _FolderAction.rename,
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_rounded, size: 18, color: t.textPrimary),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Rename',
+                      style: AppTypeScale.body(context: ctx, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: _FolderAction.delete,
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline_rounded,
+                        size: 18, color: t.negative),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Delete',
+                      style: AppTypeScale.body(
+                        context: ctx,
+                        fontSize: 14,
+                        color: t.negative,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

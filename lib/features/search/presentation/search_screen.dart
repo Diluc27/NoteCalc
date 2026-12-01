@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/notecalc_colors.dart';
+import '../../../core/theme/tokens/app_design_tokens.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_chip.dart';
+import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../../data/db/app_database.dart';
 import '../providers/search_providers.dart';
 
@@ -27,7 +29,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    // Auto-focus the search field on open
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
@@ -70,65 +71,66 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
     final recents = ref.watch(recentSearchesProvider);
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Search bar ────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _SearchBar(
-                      controller: _ctrl,
-                      focusNode: _focusNode,
-                      onChanged: _onChanged,
-                      onSubmitted: (_) => _submitSearch(),
-                      onClear: _ctrl.text.isNotEmpty ? _clear : null,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  TextButton(
-                    onPressed: () => context.pop(),
-                    child: Text(
-                      'Cancel',
-                      style: AppTextStyles.body(
-                        context: context,
-                        fontSize: 14.5,
-                        color: cs.primary,
+        child: ContentWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Pill search field ─────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SearchBar(
+                        controller: _ctrl,
+                        focusNode: _focusNode,
+                        onChanged: _onChanged,
+                        onSubmitted: (_) => _submitSearch(),
+                        onClear: _ctrl.text.isNotEmpty ? _clear : null,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    TextButton(
+                      onPressed: () => context.pop(),
+                      child: Text(
+                        'Cancel',
+                        style: AppTypeScale.body(
+                          context: context,
+                          fontSize: 14.5,
+                          color: t.accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
 
-            const SizedBox(height: 8),
-
-            // ── Body: recents OR results ──────────────────────────────────
-            Expanded(
-              child: _query.isEmpty
-                  ? _RecentsSection(
-                      recents: recents,
-                      onSelect: _selectRecent,
-                      onRemove: (q) =>
-                          ref.read(recentSearchesProvider.notifier).remove(q),
-                    )
-                  : _ResultsSection(query: _query),
-            ),
-          ],
+              // ── Recents or results ────────────────────────────────────
+              Expanded(
+                child: _query.isEmpty
+                    ? _RecentsSection(
+                        recents: recents,
+                        onSelect: _selectRecent,
+                        onRemove: (q) =>
+                            ref.read(recentSearchesProvider.notifier).remove(q),
+                      )
+                    : _ResultsSection(query: _query, onClear: _clear),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ── Search bar widget ─────────────────────────────────────────────────────────
+// ── Pill search field ────────────────────────────────────────────────────────
 class _SearchBar extends StatelessWidget {
   const _SearchBar({
     required this.controller,
@@ -146,48 +148,52 @@ class _SearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surface,
-        border: Border.all(color: cs.primary, width: 1.5),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Row(
-        children: [
-          Icon(Icons.search_rounded, size: 20, color: nc.text2),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              style: AppTextStyles.body(context: context, fontSize: 14.5),
-              decoration: InputDecoration(
-                hintText: 'Search notes…',
-                hintStyle:
-                    AppTextStyles.body(context: context, color: nc.text2),
-                contentPadding: const EdgeInsets.symmetric(vertical: 11),
+    return Material(
+      color: t.surface,
+      shape: StadiumBorder(side: BorderSide(color: t.outline)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Icon(Icons.search_rounded, size: 19, color: t.textSecondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                onChanged: onChanged,
+                onSubmitted: onSubmitted,
+                cursorColor: t.accent,
+                style: AppTypeScale.body(context: context, fontSize: 14.5),
+                decoration: InputDecoration(
+                  hintText: 'Search notes…',
+                  isDense: true,
+                  hintStyle: AppTypeScale.body(
+                    context: context,
+                    fontSize: 14.5,
+                    color: t.textSecondary,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                textInputAction: TextInputAction.search,
               ),
-              textInputAction: TextInputAction.search,
             ),
-          ),
-          if (onClear != null)
-            GestureDetector(
-              onTap: onClear,
-              child: Icon(Icons.close_rounded, size: 18, color: nc.text2),
-            ),
-        ],
+            if (onClear != null)
+              GestureDetector(
+                onTap: onClear,
+                child: Icon(Icons.close_rounded, size: 17, color: t.textSecondary),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-// ── Recent searches ───────────────────────────────────────────────────────────
+// ── Recent searches ──────────────────────────────────────────────────────────
 class _RecentsSection extends StatelessWidget {
   const _RecentsSection({
     required this.recents,
@@ -201,169 +207,93 @@ class _RecentsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
+    final t = context.tokens;
 
     if (recents.isEmpty) {
       return Center(
-        child: Text(
-          'Your recent searches will appear here.',
-          style: AppTextStyles.body(
-              context: context, fontSize: 13.5, color: nc.text2),
-          textAlign: TextAlign.center,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Text(
+            'Your recent searches will appear here.',
+            style: AppTypeScale.body(
+              context: context,
+              fontSize: 13.5,
+              color: t.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
         ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
-          child: Text(
-            'Recent searches',
-            style: AppTextStyles.display(
-                context: context, fontSize: 13, color: nc.text2),
-          ),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 0,
-          children: recents
-              .map(
-                (q) => Padding(
-                  padding: const EdgeInsets.only(left: 18, bottom: 8),
-                  child: _RecentChip(
-                    label: q,
-                    onTap: () => onSelect(q),
-                    onRemove: () => onRemove(q),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader(label: 'Recent searches'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final q in recents)
+                AppChip(
+                  label: q,
+                  leading: Icon(
+                    Icons.history_rounded,
+                    size: 14,
+                    color: t.textSecondary,
                   ),
+                  onTap: () => onSelect(q),
+                  semanticLabel: 'Search again for $q',
                 ),
-              )
-              .toList(),
-        ),
-      ],
-    );
-  }
-}
-
-class _RecentChip extends StatelessWidget {
-  const _RecentChip({
-    required this.label,
-    required this.onTap,
-    required this.onRemove,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding:
-            const EdgeInsets.only(left: 14, right: 8, top: 7, bottom: 7),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          border: Border.all(color: nc.border),
-          borderRadius: BorderRadius.circular(AppTokens.radiusChip),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.history_rounded, size: 14, color: nc.text2),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: AppTextStyles.body(
-                context: context,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                color: nc.text2,
-              ),
-            ),
-            const SizedBox(width: 6),
-            GestureDetector(
-              onTap: onRemove,
-              child: Icon(Icons.close_rounded, size: 14, color: nc.text2),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-// ── Results section ───────────────────────────────────────────────────────────
+// ── Results ──────────────────────────────────────────────────────────────────
 class _ResultsSection extends ConsumerWidget {
-  const _ResultsSection({required this.query});
+  const _ResultsSection({required this.query, required this.onClear});
+
   final String query;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final nc = context.nc;
     final resultsAsync = ref.watch(searchResultsProvider(query));
 
     return resultsAsync.when(
-      loading: () =>
-          const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Error: $e')),
       data: (notes) {
         if (notes.isEmpty) {
           return EmptyState(
-            icon: Icon(
-              Icons.search_off_rounded,
-              size: 80,
-              color: Theme.of(context)
-                  .colorScheme
-                  .primary
-                  .withValues(alpha: 0.5),
-            ),
+            kind: EmptyIllustrationKind.search,
             title: 'No results found',
             body: 'Try a different word, or check your spelling.',
+            action: TextButton(
+              onPressed: onClear,
+              child: const Text('Clear search'),
+            ),
           );
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-              child: Text(
-                '${notes.length} ${notes.length == 1 ? 'result' : 'results'}',
-                style: AppTextStyles.display(
-                    context: context, fontSize: 13, color: nc.text2),
-              ),
+            SectionHeader(
+              label:
+                  '${notes.length} ${notes.length == 1 ? 'result' : 'results'}',
             ),
-            Expanded(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 18),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  border: Border.all(color: nc.border),
-                  borderRadius:
-                      BorderRadius.circular(AppTokens.radiusPanel),
-                ),
-                child: ClipRRect(
-                  borderRadius:
-                      BorderRadius.circular(AppTokens.radiusPanel),
-                  child: ListView.separated(
-                    itemCount: notes.length,
-                    separatorBuilder: (context, index) =>
-                        Divider(height: 1, color: nc.border),
-                    itemBuilder: (ctx, i) => _ResultRow(
-                      note: notes[i],
-                      query: query,
-                    ),
-                  ),
-                ),
+            for (final note in notes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _ResultCard(note: note, query: query),
               ),
-            ),
-            const SizedBox(height: 24),
           ],
         );
       },
@@ -371,16 +301,15 @@ class _ResultsSection extends ConsumerWidget {
   }
 }
 
-// ── Individual result row ─────────────────────────────────────────────────────
-class _ResultRow extends StatelessWidget {
-  const _ResultRow({required this.note, required this.query});
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({required this.note, required this.query});
+
   final Note note;
   final String query;
 
   /// Finds the first content line containing [query] (case-insensitive).
   String? _findSnippet() {
-    final lines = note.content.split('\n');
-    for (final line in lines) {
+    for (final line in note.content.split('\n')) {
       if (line.toLowerCase().contains(query.toLowerCase())) return line.trim();
     }
     return null;
@@ -388,52 +317,46 @@ class _ResultRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
     final snippet = _findSnippet();
-    final title =
-        note.title.isEmpty ? 'Untitled' : note.title;
+    final title = note.title.isEmpty ? 'Untitled' : note.title;
+    final highlightBg = t.accent.withValues(alpha: 0.14);
 
-    return InkWell(
+    return AppCard(
       onTap: () => context.push('/notes/${note.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _HighlightedText(
+            text: title,
+            query: query,
+            style: AppTypeScale.title(context: context, fontSize: 14),
+            highlightBg: highlightBg,
+            highlightFg: t.accent,
+          ),
+          if (snippet != null) ...[
+            const SizedBox(height: 4),
             _HighlightedText(
-              text: title,
+              text: snippet,
               query: query,
-              style: AppTextStyles.display(
+              style: AppTypeScale.body(
                 context: context,
-                fontSize: 14,
+                fontSize: 12.5,
+                color: t.textSecondary,
               ),
-              highlightBg: nc.accent2,
-              highlightFg: cs.primary,
+              highlightBg: highlightBg,
+              highlightFg: t.accent,
+              maxLines: 1,
             ),
-            if (snippet != null) ...[
-              const SizedBox(height: 4),
-              _HighlightedText(
-                text: snippet,
-                query: query,
-                style: AppTextStyles.body(
-                  context: context,
-                  fontSize: 12.5,
-                  color: nc.text2,
-                ),
-                highlightBg: nc.accent2,
-                highlightFg: cs.primary,
-                maxLines: 1,
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-// ── Inline highlight widget ───────────────────────────────────────────────────
+// ── Inline highlight ─────────────────────────────────────────────────────────
 class _HighlightedText extends StatelessWidget {
   const _HighlightedText({
     required this.text,
@@ -454,17 +377,22 @@ class _HighlightedText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (query.isEmpty) {
-      return Text(text, style: style, maxLines: maxLines,
-          overflow: maxLines != null ? TextOverflow.ellipsis : null);
+      return Text(
+        text,
+        style: style,
+        maxLines: maxLines,
+        overflow: maxLines != null ? TextOverflow.ellipsis : null,
+      );
     }
 
-    final lower = text.toLowerCase();
-    final qLower = query.toLowerCase();
-    final idx = lower.indexOf(qLower);
-
+    final idx = text.toLowerCase().indexOf(query.toLowerCase());
     if (idx == -1) {
-      return Text(text, style: style, maxLines: maxLines,
-          overflow: maxLines != null ? TextOverflow.ellipsis : null);
+      return Text(
+        text,
+        style: style,
+        maxLines: maxLines,
+        overflow: maxLines != null ? TextOverflow.ellipsis : null,
+      );
     }
 
     final highlightStyle = style.copyWith(
