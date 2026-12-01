@@ -76,16 +76,18 @@ class AppDesignTokens extends ThemeExtension<AppDesignTokens> {
   // ── Theme variants ─────────────────────────────────────────────────────
   static AppDesignTokens light() => const AppDesignTokens(
         surface: Color(0xFFFFFFFF),
-        surfaceRaised: Color(0xF5F6F0),
-        surfaceSunken: Color(0xE8E9E1),
-        outline: Color(0xDEDFD5),
+        surfaceRaised: Color(0xFFF7F8F3),
+        surfaceSunken: Color(0xFFF1F2EC),
+        outline: Color(0xFFDEDFD5),
         textPrimary: Color(0xFF23241F),
-        textSecondary: Color(0xFF6E7066),
+        // 5.3:1 on surfaceSunken (WCAG AA for normal text).
+        textSecondary: Color(0xFF5F6157),
         accent: Color(0xFF2E5C51),
         onAccent: Color(0xFFFFFFFF),
         positive: Color(0xFF2E5C51),
         negative: Color(0xFFB3492F),
-        warning: Color(0xFFC08A3E),
+        // 5.8:1 on white — warning text is also AA, not just large text.
+        warning: Color(0xFF8A5A1E),
         space4: 4,
         space8: 8,
         space12: 12,
@@ -124,12 +126,13 @@ class AppDesignTokens extends ThemeExtension<AppDesignTokens> {
         radius28: 28,
       );
 
-  /// OLED variant of [dark] with true-black surfaces.
+  /// OLED variant of [dark] with true-black surfaces and dimmer outlines so
+  /// cards read as hairline-defined panels rather than grey blocks.
   static AppDesignTokens pureBlack() => const AppDesignTokens(
-        surface: Color(0xFF0B0B0B),
-        surfaceRaised: Color(0xFF151515),
+        surface: Color(0xFF000000),
+        surfaceRaised: Color(0xFF0B0B0B),
         surfaceSunken: Color(0xFF000000),
-        outline: Color(0xFF262626),
+        outline: Color(0xFF1C1C1C),
         textPrimary: Color(0xFFECEAE1),
         textSecondary: Color(0xFFA7A497),
         accent: Color(0xFF6FC2AA),
@@ -248,79 +251,94 @@ extension AppDesignTokensX on BuildContext {
 abstract final class AppTypeScale {
   static const _family = 'Inter';
 
+  /// Optional so theme construction can build the text theme without a
+  /// [BuildContext]; when omitted the style inherits its color.
+  static Color? _color(BuildContext? context, Color? color) =>
+      color ?? (context == null ? null : Theme.of(context).colorScheme.onSurface);
+
   static TextStyle display({
-    required BuildContext context,
+    BuildContext? context,
     double fontSize = 26,
     FontWeight fontWeight = FontWeight.w700,
     Color? color,
     double letterSpacing = -0.02,
+    double? height,
   }) =>
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
         fontWeight: fontWeight,
-        color: color ?? Theme.of(context).colorScheme.onSurface,
+        color: _color(context, color),
         letterSpacing: letterSpacing,
+        height: height,
       );
 
   static TextStyle title({
-    required BuildContext context,
+    BuildContext? context,
     double fontSize = 17,
     FontWeight fontWeight = FontWeight.w600,
     Color? color,
     double letterSpacing = -0.01,
+    double? height,
   }) =>
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
         fontWeight: fontWeight,
-        color: color ?? Theme.of(context).colorScheme.onSurface,
+        color: _color(context, color),
         letterSpacing: letterSpacing,
+        height: height,
       );
 
   static TextStyle body({
-    required BuildContext context,
+    BuildContext? context,
     double fontSize = 15,
     FontWeight fontWeight = FontWeight.w400,
     Color? color,
     double letterSpacing = -0.01,
+    double? height,
   }) =>
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
         fontWeight: fontWeight,
-        color: color ?? Theme.of(context).colorScheme.onSurface,
+        color: _color(context, color),
         letterSpacing: letterSpacing,
+        height: height,
       );
 
   static TextStyle label({
-    required BuildContext context,
+    BuildContext? context,
     double fontSize = 13,
     FontWeight fontWeight = FontWeight.w600,
     Color? color,
     double letterSpacing = 0.04,
+    double? height,
   }) =>
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
         fontWeight: fontWeight,
-        color: color ?? Theme.of(context).colorScheme.onSurface,
+        color: _color(context, color),
         letterSpacing: letterSpacing,
+        height: height,
       );
 
   /// Tabular figures so digits line up in a column.
   static TextStyle amount({
-    required BuildContext context,
+    BuildContext? context,
     double fontSize = 15,
     FontWeight fontWeight = FontWeight.w600,
     Color? color,
+    double? height,
   }) =>
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
         fontWeight: fontWeight,
-        color: color ?? Theme.of(context).colorScheme.onSurface,
+        color: _color(context, color),
         fontFeatures: const [FontFeature.tabularFigures()],
         letterSpacing: -0.02,
+        height: height,
       );
 }

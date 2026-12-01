@@ -107,12 +107,15 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-  # Bundled UI font (Phase 6 redesign): Inter ships as an asset so the app
-  # loads fully offline with no Google Fonts network requests. Only the
-  # Regular weight is bundled; hierarchy comes from size, letter-spacing and
-  # tonal color rather than multiple font files.
+  # Bundled UI font (Phase 6 redesign): Inter ships as assets so the app loads
+  # fully offline with no Google Fonts network requests. Regular, Medium and
+  # SemiBold cover the type scale; heavier weights are synthesized.
   fonts:
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf
           weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600

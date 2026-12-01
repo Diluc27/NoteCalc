@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'tokens/app_design_tokens.dart';
+
 /// Pre-built [TextStyle] helpers for NoteCalc's Inter type scale.
 ///
 /// Fonts are bundled assets (Inter), so there are no Google Fonts network

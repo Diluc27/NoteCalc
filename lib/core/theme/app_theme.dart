@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'tokens/app_design_tokens.dart';
 import 'notecalc_colors.dart';
@@ -127,8 +128,7 @@ abstract final class AppTheme {
     Color? background,
   }) {
     final isLight = brightness == Brightness.light;
-    final bgColor =
-        background ?? (isLight ? tokens.surface : tokens.surfaceSunken);
+    final bgColor = background ?? tokens.surfaceSunken;
     final textTheme = _buildTextTheme(cs.onSurface);
 
     return ThemeData(
@@ -148,6 +148,17 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        systemOverlayStyle: isLight
+            ? SystemUiOverlayStyle.dark.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarIconBrightness: Brightness.dark,
+              )
+            : SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarIconBrightness: Brightness.light,
+              ),
         titleTextStyle: AppTypeScale.title(
           fontSize: 17, fontWeight: FontWeight.w600, color: cs.onSurface),
         iconTheme: IconThemeData(color: cs.onSurface),
@@ -223,6 +234,55 @@ abstract final class AppTheme {
         color: ncColors.border,
         thickness: 1,
         space: 0,
+      ),
+
+      // ── Text selection / caret ─────────────────────────────────────────
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: cs.primary,
+        selectionColor: cs.primary.withValues(alpha: 0.22),
+        selectionHandleColor: cs.primary,
+      ),
+
+      // ── Snack bar ──────────────────────────────────────────────────────
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: cs.onSurface,
+        contentTextStyle: AppTypeScale.body(
+          fontSize: 13.5,
+          color: cs.surface,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
+        elevation: 0,
+      ),
+
+      // ── Dialog ─────────────────────────────────────────────────────────
+      dialogTheme: DialogThemeData(
+        backgroundColor: cs.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+          side: BorderSide(color: ncColors.border),
+        ),
+      ),
+
+      // ── Popup menu ─────────────────────────────────────────────────────
+      popupMenuTheme: PopupMenuThemeData(
+        color: cs.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: ncColors.border),
+        ),
+      ),
+
+      // ── Progress indicator ─────────────────────────────────────────────
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: cs.primary,
+        linearTrackColor: ncColors.surface2,
       ),
 
       // ── SegmentedButton ────────────────────────────────────────────────
