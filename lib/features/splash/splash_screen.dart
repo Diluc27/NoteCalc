@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_tokens.dart';
-import '../../core/theme/app_text_styles.dart';
-import '../../core/theme/notecalc_colors.dart';
+import '../../core/theme/tokens/app_design_tokens.dart';
 
 /// App opening animation — fades + scales in the NoteCalc wordmark,
 /// then automatically navigates to the home route after [_totalDuration].
@@ -58,13 +56,10 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final nc = context.nc;
-    final isDark =
-        Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
     return Scaffold(
-      backgroundColor: isDark ? AppTokens.darkBg : AppTokens.lightBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Center(
         child: FadeTransition(
           opacity: _fade,
@@ -78,11 +73,11 @@ class _SplashScreenState extends State<SplashScreen>
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: cs.primary,
-                    borderRadius: BorderRadius.circular(20),
+                    color: t.accent,
+                    borderRadius: BorderRadius.circular(t.radius20),
                     boxShadow: [
                       BoxShadow(
-                        color: cs.primary.withValues(alpha: 0.30),
+                        color: t.accent.withValues(alpha: 0.30),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -91,11 +86,11 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Center(
                     child: Text(
                       'N',
-                      style: AppTextStyles.display(
+                      style: AppTypeScale.display(
                         context: context,
                         fontSize: 38,
                         fontWeight: FontWeight.w700,
-                        color: cs.onPrimary,
+                        color: t.onAccent,
                         letterSpacing: -1,
                       ),
                     ),
@@ -107,11 +102,10 @@ class _SplashScreenState extends State<SplashScreen>
                 // ── Wordmark ─────────────────────────────────────────────
                 Text(
                   'NoteCalc',
-                  style: TextStyle(
-                    fontFamily: 'SpaceGrotesk',
+                  style: AppTypeScale.display(
+                    context: context,
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    color: cs.onSurface,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -123,11 +117,10 @@ class _SplashScreenState extends State<SplashScreen>
                   opacity: _dotFade,
                   child: Text(
                     'Notes that do the math',
-                    style: TextStyle(
-                      fontFamily: 'IBMPlexSans',
+                    style: AppTypeScale.body(
+                      context: context,
                       fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      color: nc.text2,
+                      color: t.textSecondary,
                     ),
                   ),
                 ),
