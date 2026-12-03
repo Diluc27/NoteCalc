@@ -9,6 +9,7 @@ import 'package:notecalc/app.dart';
 import 'package:notecalc/core/animations/motion.dart';
 import 'package:notecalc/core/theme/app_theme.dart';
 import 'package:notecalc/core/widgets/app_card.dart';
+import 'package:notecalc/core/widgets/app_dialog.dart';
 import 'package:notecalc/core/widgets/empty_state.dart';
 import 'package:notecalc/core/widgets/pressable_scale.dart';
 import 'package:notecalc/core/widgets/swipe_to_delete.dart';
@@ -95,6 +96,11 @@ void main() {
 
       final scope = tester.widget<MotionScope>(find.byType(MotionScope));
       expect(scope.reduceMotion, isTrue);
+
+      // Let the reduced splash hand-off timer fire so the test leaves no
+      // pending timers behind.
+      await tester.pump(AppMotion.fast);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('page transitions fade instead of sliding', (tester) async {
@@ -231,6 +237,70 @@ void main() {
       expect(animated.duration, Duration.zero);
       await gesture.up();
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('dialogs', () {
+    testWidgets('confirm scales in and resolves the chosen action',
+        (tester) async {
+      late BuildContext host;
+      await tester.pumpWidget(
+        _scoped(
+          child: Builder(
+            builder: (context) {
+              host = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      final confirmed = AppDialog.confirm(
+        host,
+        title: 'Delete note?',
+        message: 'This cannot be undone.',
+        confirmLabel: 'Delete',
+        destructive: true,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(ScaleTransition), findsWidgets);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(await confirmed, isTrue);
+    });
+
+    testWidgets('confirm fades only under reduce-motion', (tester) async {
+      late BuildContext host;
+      await tester.pumpWidget(
+        _scoped(
+          reduceMotion: true,
+          child: Builder(
+            builder: (context) {
+              host = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      final confirmed = AppDialog.confirm(
+        host,
+        title: 'Delete note?',
+        message: 'This cannot be undone.',
+        confirmLabel: 'Delete',
+        destructive: true,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(ScaleTransition), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(await confirmed, isFalse);
     });
   });
 

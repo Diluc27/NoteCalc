@@ -330,6 +330,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   AppBar _buildAppBar(BuildContext context) {
     final t = context.tokens;
+    final menuMotion = AppMotion.prefersReducedMotion(context)
+        ? AnimationStyle.noAnimation
+        : AnimationStyle(
+            duration: AppMotion.base,
+            reverseDuration: AppMotion.fast,
+            curve: AppMotion.easeOutCubic,
+            reverseCurve: AppMotion.easeOutCubic,
+          );
 
     return AppBar(
       leading: PressableScale(
@@ -343,35 +351,38 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         ),
       ),
       actions: [
-        PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert_rounded),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: t.outline),
-          ),
-          onSelected: (v) {
-            if (v == 'delete') _deleteNote();
-          },
-          itemBuilder: (ctx) => [
-            PopupMenuItem(
-              value: 'delete',
-              child: Row(
-                children: [
-                  Icon(Icons.delete_outline_rounded,
-                      size: 18, color: t.negative),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Delete note',
-                    style: AppTypeScale.body(
-                      context: ctx,
-                      fontSize: 14,
-                      color: t.negative,
-                    ),
-                  ),
-                ],
-              ),
+        PressableScale(
+          child: PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded),
+            popUpAnimationStyle: menuMotion,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: t.outline),
             ),
-          ],
+            onSelected: (v) {
+              if (v == 'delete') _deleteNote();
+            },
+            itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline_rounded,
+                        size: 18, color: t.negative),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Delete note',
+                      style: AppTypeScale.body(
+                        context: ctx,
+                        fontSize: 14,
+                        color: t.negative,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(width: 4),
       ],

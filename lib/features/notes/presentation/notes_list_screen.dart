@@ -484,11 +484,13 @@ class _NotesSliverState extends ConsumerState<_NotesSliver>
       semanticLabel: 'Delete ${note.title.isEmpty ? 'untitled note' : note.title}',
       child: NoteOpenContainer(
         noteId: note.id,
-        builder: (context, open) => NoteCard(
-          note: note,
-          folder: folder,
-          onTap: open,
-          onLongPress: () => _trashNote(note),
+        builder: (context, open) => RepaintBoundary(
+          child: NoteCard(
+            note: note,
+            folder: folder,
+            onTap: open,
+            onLongPress: () => _trashNote(note),
+          ),
         ),
       ),
     );

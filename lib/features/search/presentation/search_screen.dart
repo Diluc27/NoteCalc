@@ -11,6 +11,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/pressable_scale.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../data/db/app_database.dart';
 import '../../notes/presentation/widgets/note_open_container.dart';
@@ -206,9 +207,12 @@ class _SearchBar extends StatelessWidget {
               ),
             ),
             if (onClear != null)
-              GestureDetector(
-                onTap: onClear,
-                child: Icon(Icons.close_rounded, size: 17, color: t.textSecondary),
+              PressableScale(
+                child: GestureDetector(
+                  onTap: onClear,
+                  child: Icon(Icons.close_rounded,
+                      size: 17, color: t.textSecondary),
+                ),
               ),
           ],
         ),

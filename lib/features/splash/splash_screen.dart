@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/animations/motion.dart';
@@ -25,6 +27,7 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _fade;
   Animation<double>? _scaleOverride;
   late final Animation<double> _dotFade;
+  Timer? _handoffTimer;
   bool _started = false;
 
   @override
@@ -59,7 +62,7 @@ class _SplashScreenState extends State<SplashScreen>
     final hold = reduceMotion
         ? AppMotion.fast
         : const Duration(milliseconds: 900);
-    Future.delayed(hold, () {
+    _handoffTimer = Timer(hold, () {
       if (mounted) widget.onDone();
     });
   }
@@ -72,6 +75,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _handoffTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

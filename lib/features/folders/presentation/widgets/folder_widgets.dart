@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/animations/motion.dart';
 import '../../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/emoji_badge.dart';
+import '../../../../core/widgets/pressable_scale.dart';
 import '../../../../data/db/app_database.dart';
 
 // ── New / rename sheet ────────────────────────────────────────────────────────
@@ -123,6 +125,14 @@ class FolderRow extends StatelessWidget {
     final t = context.tokens;
     final swatchColor = folderSwatchColor(folder.id);
     final dotColor = folderDotColor(folder.id);
+    final menuMotion = AppMotion.prefersReducedMotion(context)
+        ? AnimationStyle.noAnimation
+        : AnimationStyle(
+            duration: AppMotion.base,
+            reverseDuration: AppMotion.fast,
+            curve: AppMotion.easeOutCubic,
+            reverseCurve: AppMotion.easeOutCubic,
+          );
 
     return AppCard(
       onTap: onTap,
@@ -172,53 +182,57 @@ class FolderRow extends StatelessWidget {
               ],
             ),
           ),
-          PopupMenuButton<_FolderAction>(
-            icon: Icon(Icons.more_vert_rounded, color: t.textSecondary, size: 20),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(t.radius14),
-              side: BorderSide(color: t.outline),
-            ),
-            onSelected: (action) {
-              switch (action) {
-                case _FolderAction.rename:
-                  onRename();
-                case _FolderAction.delete:
-                  onDelete();
-              }
-            },
-            itemBuilder: (ctx) => [
-              PopupMenuItem(
-                value: _FolderAction.rename,
-                child: Row(
-                  children: [
-                    Icon(Icons.edit_rounded, size: 18, color: t.textPrimary),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Rename',
-                      style: AppTypeScale.body(context: ctx, fontSize: 14),
-                    ),
-                  ],
-                ),
+          PressableScale(
+            child: PopupMenuButton<_FolderAction>(
+              icon: Icon(Icons.more_vert_rounded,
+                  color: t.textSecondary, size: 20),
+              popUpAnimationStyle: menuMotion,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(t.radius14),
+                side: BorderSide(color: t.outline),
               ),
-              PopupMenuItem(
-                value: _FolderAction.delete,
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline_rounded,
-                        size: 18, color: t.negative),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Delete',
-                      style: AppTypeScale.body(
-                        context: ctx,
-                        fontSize: 14,
-                        color: t.negative,
+              onSelected: (action) {
+                switch (action) {
+                  case _FolderAction.rename:
+                    onRename();
+                  case _FolderAction.delete:
+                    onDelete();
+                }
+              },
+              itemBuilder: (ctx) => [
+                PopupMenuItem(
+                  value: _FolderAction.rename,
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_rounded, size: 18, color: t.textPrimary),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Rename',
+                        style: AppTypeScale.body(context: ctx, fontSize: 14),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                PopupMenuItem(
+                  value: _FolderAction.delete,
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline_rounded,
+                          size: 18, color: t.negative),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Delete',
+                        style: AppTypeScale.body(
+                          context: ctx,
+                          fontSize: 14,
+                          color: t.negative,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

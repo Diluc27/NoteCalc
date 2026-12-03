@@ -18,9 +18,9 @@ abstract final class AppDialog {
     bool destructive = false,
   }) async {
     final t = context.tokens;
-    final result = await show<bool>(
+    final result = await _showAnimated<bool>(
       context,
-      builder: (ctx) => AlertDialog(
+      pageBuilder: (ctx) => AlertDialog(
         backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -61,15 +61,10 @@ abstract final class AppDialog {
     bool barrierDismissible = true,
   }) {
     final t = context.tokens;
-    final reduceMotion = AppMotion.prefersReducedMotion(context);
-
-    return showGeneralDialog<T>(
-      context: context,
+    return _showAnimated<T>(
+      context,
       barrierDismissible: barrierDismissible,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
-      transitionDuration: reduceMotion ? AppMotion.fast : AppMotion.base,
-      pageBuilder: (ctx, animation, secondaryAnimation) => Dialog(
+      pageBuilder: (ctx) => Dialog(
         backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -79,6 +74,25 @@ abstract final class AppDialog {
         ),
         child: builder(ctx),
       ),
+    );
+  }
+
+  /// Shared animated route: scale + fade on the app's motion curves, fading
+  /// only (or instantly) when reduce-motion is requested.
+  static Future<T?> _showAnimated<T>(
+    BuildContext context, {
+    required WidgetBuilder pageBuilder,
+    bool barrierDismissible = true,
+  }) {
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: reduceMotion ? AppMotion.fast : AppMotion.base,
+      pageBuilder: (ctx, animation, secondaryAnimation) => pageBuilder(ctx),
       transitionBuilder: (ctx, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
           parent: animation,
