@@ -27,6 +27,30 @@ class NotesRepository {
         sortDirection: sortDirection,
       );
 
+  Stream<List<Note>> watchUnfiledNotes({
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) =>
+      _db.notesDao.watchUnfiledNotes(
+        sortBy: sortBy,
+        sortDirection: sortDirection,
+      );
+
+  Stream<List<Note>> watchNotesByTag(
+    int tagId, {
+    int? folderId,
+    bool unfiledOnly = false,
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) =>
+      _db.notesDao.watchNotesByTag(
+        tagId,
+        folderId: folderId,
+        unfiledOnly: unfiledOnly,
+        sortBy: sortBy,
+        sortDirection: sortDirection,
+      );
+
   Stream<List<Note>> watchTrashNotes() => _db.notesDao.watchTrashNotes();
   Stream<List<Note>> watchTrashedNotes() => _db.notesDao.watchTrashedNotes();
 
@@ -40,6 +64,7 @@ class NotesRepository {
     String content = '',
     int? folderId,
     bool isPinned = false,
+    double total = 0.0,
   }) {
     final now = DateTime.now();
     return _db.notesDao.insertNote(
@@ -47,7 +72,7 @@ class NotesRepository {
         title: Value(title),
         content: Value(content),
         folderId: Value(folderId),
-        total: const Value(0.0),
+        total: Value(total),
         isLocked: const Value(false),
         isPinned: Value(isPinned),
         createdAt: Value(now),
@@ -88,6 +113,38 @@ class NotesRepository {
       ),
     );
   }
+
+  /// Copies a note, its folder and its tags. Pinned state is deliberately not
+  /// copied: a duplicate is an ordinary new note, not a second pinned item.
+  Future<int> duplicateNote(int id) async {
+    return _db.transaction(() async {
+      final original = await _db.notesDao.getNoteById(id);
+      if (original == null) {
+        throw StateError('Note $id does not exist');
+      }
+      final baseTitle = original.title.trim().isEmpty
+          ? 'Untitled'
+          : original.title.trim();
+      final newId = await createNote(
+        title: '$baseTitle (copy)',
+        content: original.content,
+        folderId: original.folderId,
+        total: original.total,
+      );
+      final tags = await _db.tagsDao.getTagsForNote(id);
+      await _db.tagsDao.setTagsForNote(
+        newId,
+        tags.map((tag) => tag.id).toList(),
+      );
+      return newId;
+    });
+  }
+
+  Future<void> moveNotesToFolder(List<int> ids, int? folderId) =>
+      _db.notesDao.moveNotesToFolder(ids, folderId);
+
+  Future<void> setPinnedForNotes(List<int> ids, bool pinned) =>
+      _db.notesDao.setPinnedForNotes(ids, pinned);
 
   // ── Soft delete ────────────────────────────────────────────────────────────
 

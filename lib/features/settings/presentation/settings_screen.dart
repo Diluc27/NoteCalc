@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/format/amount_formatter.dart';
 import '../../../core/theme/tokens/app_design_tokens.dart';
@@ -312,8 +313,9 @@ class SettingsScreen extends ConsumerWidget {
               child: AppListTile(
                 icon: Icons.emoji_emotions_outlined,
                 title: 'Emoji dictionary',
-                subtitle: 'Coming soon',
-                enabled: false,
+                subtitle: 'Built-in keywords and your custom mappings',
+                showChevron: true,
+                onTap: () => context.push('/emoji-dictionary'),
               ),
             ),
 
@@ -335,8 +337,9 @@ class SettingsScreen extends ConsumerWidget {
                   AppListTile(
                     icon: Icons.delete_outline_rounded,
                     title: 'Trash',
-                    subtitle: 'Coming soon',
-                    enabled: false,
+                    subtitle: 'Restore or permanently delete notes',
+                    showChevron: true,
+                    onTap: () => context.push('/trash'),
                   ),
                 ],
               ),

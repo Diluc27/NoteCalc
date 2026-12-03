@@ -5,6 +5,7 @@ import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../data/db/app_database.dart';
 import '../../../data/providers/data_providers.dart';
 import '../../notes/providers/notes_providers.dart';
 import '../providers/folders_providers.dart';
@@ -18,6 +19,7 @@ class FoldersScreen extends ConsumerWidget {
     final foldersAsync = ref.watch(foldersListProvider);
     final countsAsync = ref.watch(noteCountPerFolderProvider);
     final counts = countsAsync.value ?? const <int, int>{};
+    final unfiledCount = ref.watch(unfiledNoteCountProvider).value ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -47,24 +49,56 @@ class FoldersScreen extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('Error: $e')),
           data: (folders) {
+            final unfiled = Folder(
+              id: kUnfiledFolderId,
+              name: 'Unfiled',
+              createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+              emoji: '📥',
+              color: null,
+            );
+
             if (folders.isEmpty) {
-              return EmptyState(
-                kind: EmptyIllustrationKind.folders,
-                title: 'No folders yet',
-                body: 'Organise your notes into folders to keep things tidy.',
-                action: FilledButton(
-                  onPressed: () => _createFolder(context, ref),
-                  child: const Text('Create first folder'),
-                ),
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                children: [
+                  FolderRow(
+                    key: const ValueKey('unfiled'),
+                    folder: unfiled,
+                    noteCount: unfiledCount,
+                    onTap: () => _openUnfiled(context, ref),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 320,
+                    child: EmptyState(
+                      kind: EmptyIllustrationKind.folders,
+                      title: 'No folders yet',
+                      body:
+                          'Organise your notes into folders to keep things tidy.',
+                      action: FilledButton(
+                        onPressed: () => _createFolder(context, ref),
+                        child: const Text('Create first folder'),
+                      ),
+                    ),
+                  ),
+                ],
               );
             }
 
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-              itemCount: folders.length,
+              itemCount: folders.length + 1,
               separatorBuilder: (context, index) => const SizedBox(height: 8),
               itemBuilder: (ctx, i) {
-                final folder = folders[i];
+                if (i == 0) {
+                  return FolderRow(
+                    key: const ValueKey('unfiled'),
+                    folder: unfiled,
+                    noteCount: unfiledCount,
+                    onTap: () => _openUnfiled(context, ref),
+                  );
+                }
+                final folder = folders[i - 1];
                 return FolderRow(
                   key: ValueKey(folder.id),
                   folder: folder,
@@ -89,29 +123,45 @@ class FoldersScreen extends ConsumerWidget {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
+  void _openUnfiled(BuildContext context, WidgetRef ref) {
+    ref.read(selectedFolderProvider.notifier).select(kUnfiledFolderId);
+    Navigator.pop(context);
+  }
+
   Future<void> _createFolder(BuildContext context, WidgetRef ref) async {
-    final name = await showFolderNameSheet(context, title: 'New folder');
-    if (name != null) {
-      await ref.read(foldersRepositoryProvider).createFolder(name);
+    final draft = await showFolderEditorSheet(context, title: 'New folder');
+    if (draft != null) {
+      await ref.read(foldersRepositoryProvider).createFolder(
+            draft.name,
+            emoji: draft.emoji,
+            color: draft.color,
+          );
     }
   }
 
   Future<void> _renameFolder(
-      BuildContext context, WidgetRef ref, folder) async {
-    final name = await showFolderNameSheet(
+      BuildContext context, WidgetRef ref, Folder folder) async {
+    final draft = await showFolderEditorSheet(
       context,
-      title: 'Rename folder',
+      title: 'Edit folder',
       initialName: folder.name,
+      initialEmoji: folder.emoji,
+      initialColor: folder.color,
     );
-    if (name != null && name != folder.name) {
-      await ref.read(foldersRepositoryProvider).renameFolder(folder.id, name);
+    if (draft != null) {
+      await ref.read(foldersRepositoryProvider).updateFolder(
+            folder.id,
+            name: draft.name,
+            emoji: draft.emoji,
+            color: draft.color,
+          );
     }
   }
 
   Future<void> _deleteFolder(
     BuildContext context,
     WidgetRef ref,
-    folder,
+    Folder folder,
     int noteCount,
   ) async {
     final confirmed = await AppDialog.confirm(
@@ -129,6 +179,8 @@ class FoldersScreen extends ConsumerWidget {
       if (ref.read(selectedFolderProvider) == folder.id) {
         ref.read(selectedFolderProvider.notifier).select(null);
       }
+      ref.invalidate(noteCountPerFolderProvider);
+      ref.invalidate(unfiledNoteCountProvider);
     }
   }
 }

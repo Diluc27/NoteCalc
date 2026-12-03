@@ -31,55 +31,97 @@ class NotesListScreen extends ConsumerWidget {
 
     final foldersAsync = ref.watch(foldersListProvider);
     final selectedFolder = ref.watch(selectedFolderProvider);
+    final selectedTag = ref.watch(selectedTagProvider);
+    final tags = ref.watch(allTagsProvider).value ?? const <Tag>[];
+    final selectedIds = ref.watch(noteSelectionProvider);
+    final selectionMode = selectedIds.isNotEmpty;
 
     final folders = foldersAsync.value ?? const <Folder>[];
 
-    return Scaffold(
-      body: ContentWidth(
-        child: CustomScrollView(
-          slivers: [
-            // ── Collapsing large-title app bar ───────────────────────────
-            SliverAppBar(
-              pinned: true,
-              stretch: true,
-              expandedHeight: 124,
-              toolbarHeight: 64,
-              titleSpacing: 20,
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              surfaceTintColor: Colors.transparent,
-              actions: [
-                _ActionIcon(
-                  icon: Icons.search_rounded,
-                  tooltip: 'Search',
-                  onPressed: () => context.push('/search'),
-                ),
-                _ActionIcon(
-                  icon: Icons.folder_outlined,
-                  tooltip: 'Folders',
-                  onPressed: () => context.push('/folders'),
-                ),
-                _ActionIcon(
-                  icon: Icons.settings_outlined,
-                  tooltip: 'Settings',
-                  onPressed: () => context.push('/settings'),
-                ),
-                const SizedBox(width: 8),
-              ],
-              flexibleSpace: FlexibleSpaceBar(
-                collapseMode: CollapseMode.pin,
-                expandedTitleScale: 1.65,
-                titlePadding:
-                    const EdgeInsetsDirectional.only(start: 20, bottom: 16),
-                title: Text(
-                  'Notes',
-                  style: AppTypeScale.display(
-                    context: context,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
+    return PopScope<Object?>(
+      canPop: !selectionMode,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) ref.read(noteSelectionProvider.notifier).clear();
+      },
+      child: Scaffold(
+        body: ContentWidth(
+          child: CustomScrollView(
+            slivers: [
+              // ── Collapsing large-title app bar ─────────────────────────
+              SliverAppBar(
+                pinned: true,
+                stretch: true,
+                expandedHeight: 124,
+                toolbarHeight: 64,
+                titleSpacing: 20,
+                automaticallyImplyLeading: false,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                surfaceTintColor: Colors.transparent,
+                leading: selectionMode
+                    ? IconButton(
+                        tooltip: 'Close selection',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () =>
+                            ref.read(noteSelectionProvider.notifier).clear(),
+                      )
+                    : null,
+                actions: selectionMode
+                    ? [
+                        _ActionIcon(
+                          icon: Icons.select_all_rounded,
+                          tooltip: 'Select all',
+                          onPressed: () => _selectAll(ref),
+                        ),
+                        _ActionIcon(
+                          icon: Icons.drive_file_move_outline,
+                          tooltip: 'Move to folder',
+                          onPressed: () => _moveSelected(context, ref),
+                        ),
+                        _ActionIcon(
+                          icon: Icons.push_pin_outlined,
+                          tooltip: 'Pin',
+                          onPressed: () => _pinSelected(context, ref),
+                        ),
+                        _ActionIcon(
+                          icon: Icons.delete_outline_rounded,
+                          tooltip: 'Delete',
+                          onPressed: () => _deleteSelected(context, ref),
+                        ),
+                        const SizedBox(width: 8),
+                      ]
+                    : [
+                        _ActionIcon(
+                          icon: Icons.search_rounded,
+                          tooltip: 'Search',
+                          onPressed: () => context.push('/search'),
+                        ),
+                        _ActionIcon(
+                          icon: Icons.folder_outlined,
+                          tooltip: 'Folders',
+                          onPressed: () => context.push('/folders'),
+                        ),
+                        _ActionIcon(
+                          icon: Icons.settings_outlined,
+                          tooltip: 'Settings',
+                          onPressed: () => context.push('/settings'),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                flexibleSpace: FlexibleSpaceBar(
+                  collapseMode: CollapseMode.pin,
+                  expandedTitleScale: 1.65,
+                  titlePadding:
+                      const EdgeInsetsDirectional.only(start: 20, bottom: 16),
+                  title: Text(
+                    selectionMode ? '${selectedIds.length} selected' : 'Notes',
+                    style: AppTypeScale.display(
+                      context: context,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-            ),
 
             // ── Folder chips ─────────────────────────────────────────────
             SliverToBoxAdapter(
@@ -113,6 +155,29 @@ class NotesListScreen extends ConsumerWidget {
                     ],
                     const SizedBox(width: 8),
                     AppChip(
+                      label: 'Unfiled',
+                      selected: selectedFolder == kUnfiledFolderId,
+                      leading: Icon(
+                        Icons.inbox_rounded,
+                        size: 14,
+                        color: t.textSecondary,
+                      ),
+                      onTap: () => ref
+                          .read(selectedFolderProvider.notifier)
+                          .select(kUnfiledFolderId),
+                    ),
+                    const SizedBox(width: 8),
+                    AppChip(
+                      label: 'Trash',
+                      leading: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 14,
+                        color: t.textSecondary,
+                      ),
+                      onTap: () => context.push('/trash'),
+                    ),
+                    const SizedBox(width: 8),
+                    AppChip(
                       label: 'New',
                       leading: Icon(
                         Icons.add_rounded,
@@ -120,14 +185,16 @@ class NotesListScreen extends ConsumerWidget {
                         color: t.textSecondary,
                       ),
                       onTap: () async {
-                        final name = await showFolderNameSheet(
+                        final draft = await showFolderEditorSheet(
                           context,
                           title: 'New folder',
                         );
-                        if (name != null) {
-                          await ref
-                              .read(foldersRepositoryProvider)
-                              .createFolder(name);
+                        if (draft != null) {
+                          await ref.read(foldersRepositoryProvider).createFolder(
+                                draft.name,
+                                emoji: draft.emoji,
+                                color: draft.color,
+                              );
                         }
                       },
                     ),
@@ -136,14 +203,51 @@ class NotesListScreen extends ConsumerWidget {
               ),
             ),
 
+            // ── Tag filter row ───────────────────────────────────────────
+            if (tags.isNotEmpty)
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 46,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+                    children: [
+                      AppChip(
+                        label: 'All tags',
+                        selected: selectedTag == null,
+                        onTap: () =>
+                            ref.read(selectedTagProvider.notifier).select(null),
+                      ),
+                      for (final tag in tags) ...[
+                        const SizedBox(width: 8),
+                        AppChip(
+                          label: tag.name,
+                          selected: selectedTag == tag.id,
+                          leading: Icon(
+                            Icons.label_outline_rounded,
+                            size: 13,
+                            color: t.textSecondary,
+                          ),
+                          onTap: () => ref
+                              .read(selectedTagProvider.notifier)
+                              .select(tag.id),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
             // ── Notes / loading / error / empty ──────────────────────────
             const _NotesSliver(),
           ],
         ),
       ),
 
-      // ── Extended FAB with a container transform into the new note ──────
-      floatingActionButton: OpenContainer(
+        // ── Extended FAB with a container transform into the new note ────
+        floatingActionButton: selectionMode
+            ? null
+            : OpenContainer(
         transitionDuration: AppMotion.prefersReducedMotion(context)
             ? Duration.zero
             : AppMotion.base,
@@ -170,6 +274,62 @@ class NotesListScreen extends ConsumerWidget {
         ),
         openBuilder: (context, close) => const _NewNoteGate(),
       ),
+      ),
+    );
+  }
+
+  // ── Multi-select actions ────────────────────────────────────────────────
+
+  void _selectAll(WidgetRef ref) {
+    final notes = ref.read(activeNotesProvider).value ?? const <Note>[];
+    ref
+        .read(noteSelectionProvider.notifier)
+        .selectAll(notes.map((note) => note.id));
+  }
+
+  List<int> _selectedIds(WidgetRef ref) =>
+      ref.read(noteSelectionProvider).toList();
+
+  Future<void> _moveSelected(BuildContext context, WidgetRef ref) async {
+    final ids = _selectedIds(ref);
+    if (ids.isEmpty) return;
+    final folders = ref.read(foldersListProvider).value ?? const <Folder>[];
+    final choice = await showFolderPicker(context, folders: folders);
+    if (choice == null || !context.mounted) return;
+    await ref.read(notesRepositoryProvider).moveNotesToFolder(ids, choice.id);
+    ref.read(noteSelectionProvider.notifier).clear();
+    if (context.mounted) {
+      AppSnackBar.show(context, message: 'Moved ${ids.length} notes');
+    }
+  }
+
+  Future<void> _pinSelected(BuildContext context, WidgetRef ref) async {
+    final ids = _selectedIds(ref);
+    if (ids.isEmpty) return;
+    await ref.read(notesRepositoryProvider).setPinnedForNotes(ids, true);
+    ref.read(noteSelectionProvider.notifier).clear();
+    if (context.mounted) {
+      AppSnackBar.show(
+        context,
+        message: 'Pinned ${ids.length} ${ids.length == 1 ? 'note' : 'notes'}',
+        icon: Icons.push_pin_rounded,
+      );
+    }
+  }
+
+  Future<void> _deleteSelected(BuildContext context, WidgetRef ref) async {
+    final ids = _selectedIds(ref);
+    if (ids.isEmpty) return;
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.trashNotes(ids);
+    ref.read(noteSelectionProvider.notifier).clear();
+    if (!context.mounted) return;
+    AppSnackBar.show(
+      context,
+      message: 'Moved ${ids.length} ${ids.length == 1 ? 'note' : 'notes'} to trash',
+      icon: Icons.delete_outline_rounded,
+      actionLabel: 'Undo',
+      onAction: () => repo.restoreNotes(ids),
     );
   }
 }
@@ -300,6 +460,8 @@ class _NotesSliverState extends ConsumerState<_NotesSliver>
   /// Rows currently held by the AnimatedList, in on-screen order.
   List<_NoteRow> _rows = const [];
   Map<int, Folder> _folderMap = const {};
+  Map<int, List<Tag>> _tagMap = const {};
+  Set<int> _selection = const {};
   bool _syncScheduled = false;
 
   late final AnimationController _reorderController;
@@ -478,8 +640,12 @@ class _NotesSliverState extends ConsumerState<_NotesSliver>
     }
 
     final folder = note.folderId != null ? _folderMap[note.folderId] : null;
+    final selection = _selection;
+    final selectionMode = selection.isNotEmpty;
+    final tags = _tagMap[note.id] ?? const <Tag>[];
 
     return SwipeToDelete(
+      enabled: !selectionMode,
       onDelete: () => _trashNote(note),
       semanticLabel: 'Delete ${note.title.isEmpty ? 'untitled note' : note.title}',
       child: NoteOpenContainer(
@@ -488,8 +654,21 @@ class _NotesSliverState extends ConsumerState<_NotesSliver>
           child: NoteCard(
             note: note,
             folder: folder,
-            onTap: open,
-            onLongPress: () => _trashNote(note),
+            tags: tags,
+            selectionMode: selectionMode,
+            isSelected: selection.contains(note.id),
+            onTap: selectionMode
+                ? () => ref
+                    .read(noteSelectionProvider.notifier)
+                    .toggle(note.id)
+                : open,
+            onLongPress: selectionMode
+                ? () => ref
+                    .read(noteSelectionProvider.notifier)
+                    .toggle(note.id)
+                : () => ref
+                    .read(noteSelectionProvider.notifier)
+                    .enter(note.id),
           ),
         ),
       ),
@@ -526,10 +705,13 @@ class _NotesSliverState extends ConsumerState<_NotesSliver>
   Widget build(BuildContext context) {
     final notesAsync = ref.watch(activeNotesProvider);
     final foldersAsync = ref.watch(foldersListProvider);
+    final tagMapAsync = ref.watch(noteTagMapProvider);
+    _selection = ref.watch(noteSelectionProvider);
     _folderMap = {
       for (final folder in foldersAsync.value ?? const <Folder>[])
         folder.id: folder,
     };
+    _tagMap = tagMapAsync.value ?? const {};
 
     // Stream-driven changes arrive here and are applied outside of build.
     ref.listen<AsyncValue<List<Note>>>(activeNotesProvider, (previous, next) {

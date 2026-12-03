@@ -24,6 +24,11 @@ class FoldersDao extends DatabaseAccessor<AppDatabase>
       (update(folders)..where((t) => t.id.equals(id)))
           .write(FoldersCompanion(name: Value(name)));
 
+  Future<void> updateFolder(int id, FoldersCompanion changes) =>
+      (update(folders)..where((t) => t.id.equals(id)))
+          .write(changes)
+          .then((_) {});
+
   /// Spec: deleting a folder does NOT delete its notes — sets folder_id to null.
   Future<int> deleteFolder(int id) async {
     await (update(notes)..where((t) => t.folderId.equals(id)))
@@ -45,5 +50,15 @@ class FoldersDao extends DatabaseAccessor<AppDatabase>
       for (final row in rows)
         row.read(notes.folderId)!: row.read(countExp)!,
     };
+  }
+
+  /// Number of active notes with no folder (the permanent "Unfiled" view).
+  Future<int> getUnfiledNoteCount() async {
+    final countExp = notes.id.count();
+    final query = selectOnly(notes)
+      ..addColumns([countExp])
+      ..where(notes.folderId.isNull() & notes.deletedAt.isNull());
+    final row = await query.getSingle();
+    return row.read(countExp) ?? 0;
   }
 }

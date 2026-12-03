@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'core/animations/motion.dart';
 import 'core/animations/page_transitions.dart';
 import 'core/theme/app_theme.dart';
+import 'features/emoji/presentation/emoji_dictionary_screen.dart';
 import 'features/folders/presentation/folders_screen.dart';
 import 'features/notes/presentation/note_editor_screen.dart';
 import 'features/notes/presentation/notes_list_screen.dart';
@@ -13,6 +14,7 @@ import 'features/search/presentation/search_screen.dart';
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/settings/providers/settings_providers.dart';
 import 'features/splash/splash_screen.dart';
+import 'features/trash/presentation/trash_screen.dart';
 
 final _router = GoRouter(
   initialLocation: '/splash',
@@ -73,6 +75,24 @@ final _router = GoRouter(
       pageBuilder: (context, state) => sharedAxisPage(
         pageKey: state.pageKey,
         child: const SettingsScreen(),
+      ),
+    ),
+
+    // Trash — soft-deleted notes and permanent deletion.
+    GoRoute(
+      path: '/trash',
+      pageBuilder: (context, state) => sharedAxisPage(
+        pageKey: state.pageKey,
+        child: const TrashScreen(),
+      ),
+    ),
+
+    // Emoji dictionary — built-ins plus custom keyword mappings.
+    GoRoute(
+      path: '/emoji-dictionary',
+      pageBuilder: (context, state) => sharedAxisPage(
+        pageKey: state.pageKey,
+        child: const EmojiDictionaryScreen(),
       ),
     ),
   ],

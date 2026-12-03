@@ -15,12 +15,18 @@ class NoteCard extends StatelessWidget {
     super.key,
     required this.note,
     this.folder,
+    this.tags = const [],
+    this.selectionMode = false,
+    this.isSelected = false,
     required this.onTap,
     this.onLongPress,
   });
 
   final Note note;
   final Folder? folder;
+  final List<Tag> tags;
+  final bool selectionMode;
+  final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
@@ -48,6 +54,28 @@ class NoteCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (selectionMode) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isSelected ? t.accent : Colors.transparent,
+                        border: Border.all(
+                          color: isSelected ? t.accent : t.outline,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: isSelected
+                          ? Icon(Icons.check_rounded,
+                              size: 13, color: t.onAccent)
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                ],
                 Expanded(
                   child: Text(
                     note.title.isEmpty ? 'Untitled' : note.title,
@@ -82,6 +110,36 @@ class NoteCard extends StatelessWidget {
                       letterSpacing: 0.4,
                     ),
                   ),
+                ],
+              ),
+            ],
+            if (tags.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final tag in tags)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.surfaceSunken,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: t.outline),
+                      ),
+                      child: Text(
+                        tag.name,
+                        style: AppTypeScale.label(
+                          context: context,
+                          fontSize: 10.5,
+                          color: t.textSecondary,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ],

@@ -196,6 +196,8 @@ void main() {
   final notesOverrides = <Override>[
     activeNotesProvider.overrideWith((ref) => Stream.value(_notes)),
     foldersListProvider.overrideWith((ref) => Stream.value([_folder])),
+    allTagsProvider.overrideWith((ref) => Stream.value(const [])),
+    noteTagMapProvider.overrideWith((ref) => Stream.value(const {})),
   ];
 
   group('notes list golden', () {

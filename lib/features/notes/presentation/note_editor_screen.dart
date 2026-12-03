@@ -1,20 +1,28 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/animations/motion.dart';
+import '../../../core/parsing/line_emoji.dart';
 import '../../../core/parsing/note_parser.dart';
 import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/amount_text.dart';
-import '../../../core/widgets/app_dialog.dart';
+import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/emoji_badge.dart';
+import '../../../core/widgets/emoji_picker_sheet.dart';
 import '../../../core/widgets/pressable_scale.dart';
+import '../../../data/db/app_database.dart';
 import '../../../data/providers/data_providers.dart';
+import '../../folders/presentation/widgets/folder_widgets.dart';
+import '../../folders/providers/folders_providers.dart';
+import '../providers/notes_providers.dart';
+import 'widgets/tag_picker_sheet.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({super.key, required this.noteId});
@@ -30,6 +38,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final List<TextEditingController> _lineControllers = [];
   final List<FocusNode> _lineFocusNodes = [];
   List<String> _lines = [''];
+  Note? _note;
   double _total = 0.0;
   bool _loaded = false;
 
@@ -62,6 +71,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     setState(() {
       _titleController.text = note.title;
       _lines = List<String>.from(rawLines);
+      _note = note;
       _loaded = true;
     });
 
@@ -174,7 +184,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   void _recomputeTotal() {
     if (!mounted) return;
-    final parsed = parseNote(_lines.join('\n'));
+    final customEmoji =
+        ref.read(customEmojiMapProvider).value ?? const <String, String>{};
+    final parsed = parseNote(_lines.join('\n'), customEmoji: customEmoji);
     setState(() => _total = parsed.total);
   }
 
@@ -192,28 +204,135 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         );
   }
 
-  // ── Delete ────────────────────────────────────────────────────────────────
-  Future<void> _deleteNote() async {
-    final confirmed = await AppDialog.confirm(
-      context,
-      title: 'Delete note?',
-      message: 'This cannot be undone.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
-    if (confirmed && mounted) {
-      AppHaptics.medium(context);
-      _saveTimer?.cancel();
-      await ref.read(notesRepositoryProvider).deleteNote(widget.noteId);
-      if (mounted) Navigator.of(context).maybePop();
-    }
+  // ── Menu actions ──────────────────────────────────────────────────────────
+
+  Future<void> _saveNow() async {
+    _saveTimer?.cancel();
+    await _save();
   }
 
-  // ── Copy total ────────────────────────────────────────────────────────────
+  Future<void> _togglePin() async {
+    await _saveNow();
+    final pinned = !(_note?.isPinned ?? false);
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.updateNote(id: widget.noteId, isPinned: pinned);
+    if (!mounted) return;
+    setState(() => _note = _note?.copyWith(isPinned: pinned));
+    AppSnackBar.show(
+      context,
+      message: pinned ? 'Note pinned' : 'Note unpinned',
+      icon: Icons.push_pin_rounded,
+    );
+  }
+
+  Future<void> _duplicateNote() async {
+    await _saveNow();
+    await ref.read(notesRepositoryProvider).duplicateNote(widget.noteId);
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      message: 'Note duplicated',
+      icon: Icons.copy_rounded,
+    );
+  }
+
+  Future<void> _moveNote() async {
+    await _saveNow();
+    if (!mounted) return;
+    final folders = ref.read(foldersListProvider).value ?? const <Folder>[];
+    final choice = await showFolderPicker(
+      context,
+      folders: folders,
+      selectedId: _note?.folderId,
+    );
+    if (choice == null || !mounted) return;
+    await ref.read(notesRepositoryProvider).updateNote(
+          id: widget.noteId,
+          folderId: Value<int?>(choice.id),
+        );
+    if (!mounted) return;
+    setState(() => _note = _note?.copyWith(folderId: Value(choice.id)));
+    AppSnackBar.show(context, message: 'Note moved');
+  }
+
+  Future<void> _deleteNote() async {
+    AppHaptics.medium(context);
+    await _saveNow();
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.trashNote(widget.noteId);
+    if (!mounted) return;
+    // The app-level ScaffoldMessenger outlives this route, so the undo action
+    // is still available on the list after the editor closes.
+    AppSnackBar.show(
+      context,
+      message: 'Note moved to trash',
+      icon: Icons.delete_outline_rounded,
+      actionLabel: 'Undo',
+      onAction: () => repo.restoreNote(widget.noteId),
+    );
+    _close();
+  }
+
+  Future<void> _addTag() async {
+    final allTags = ref.read(allTagsProvider).value ?? const <Tag>[];
+    final current =
+        ref.read(noteTagsProvider(widget.noteId)).value ?? const <Tag>[];
+    final selection = await showTagPicker(
+      context,
+      tags: allTags,
+      selectedIds: current.map((tag) => tag.id).toList(),
+    );
+    if (selection == null || !mounted) return;
+
+    final tag = selection.tag ??
+        await ref
+            .read(tagsRepositoryProvider)
+            .findOrCreateTag(selection.newName ?? '');
+    if (!mounted) return;
+    final ids = {...current.map((t) => t.id), tag.id}.toList();
+    await ref.read(tagsRepositoryProvider).setTagsForNote(widget.noteId, ids);
+  }
+
+  Future<void> _removeTag(Tag tag) async {
+    final current =
+        ref.read(noteTagsProvider(widget.noteId)).value ?? const <Tag>[];
+    final ids = current
+        .where((existing) => existing.id != tag.id)
+        .map((existing) => existing.id)
+        .toList();
+    await ref.read(tagsRepositoryProvider).setTagsForNote(widget.noteId, ids);
+  }
+
+  // ── Copy total / line amount ──────────────────────────────────────────────
   Future<void> _copyTotal() async {
     AppHaptics.selection(context);
     await Clipboard.setData(ClipboardData(text: formatAmount(_total)));
     if (mounted) AppSnackBar.show(context, message: 'Total copied');
+  }
+
+  Future<void> _copyLineAmount(double amount) async {
+    AppHaptics.selection(context);
+    await Clipboard.setData(ClipboardData(text: formatAmount(amount)));
+    if (mounted) AppSnackBar.show(context, message: 'Amount copied');
+  }
+
+  Future<void> _chooseLineEmoji(int index) async {
+    final current = parseLine(
+      _lines[index],
+      customEmoji:
+          ref.read(customEmojiMapProvider).value ?? const <String, String>{},
+    ).emoji;
+    final picked = await showEmojiPicker(context, selected: current);
+    if (picked == null || !mounted) return;
+
+    final (_, rest) = splitLeadingEmoji(_lines[index]);
+    final next = rest.isEmpty ? picked : '$picked $rest';
+    _lineControllers[index].text = next;
+    _lineControllers[index].selection =
+        TextSelection.collapsed(offset: next.length);
+    setState(() => _lines[index] = next);
+    _scheduleTotal();
+    _scheduleSave();
   }
 
   /// Closes the editor whether it is a pushed route or an OpenContainer
@@ -226,6 +345,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final tags =
+        ref.watch(noteTagsProvider(widget.noteId)).value ?? const <Tag>[];
+    final customEmoji =
+        ref.watch(customEmojiMapProvider).value ?? const <String, String>{};
 
     if (!_loaded) {
       return Scaffold(
@@ -289,6 +412,33 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       ),
                     ),
 
+                    // ── Tags ────────────────────────────────────────────
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final tag in tags)
+                            _TagChip(
+                              tag: tag,
+                              onRemove: () => _removeTag(tag),
+                            ),
+                          AppChip(
+                            label: tags.isEmpty ? 'Add tag' : 'Tag',
+                            leading: Icon(
+                              Icons.add_rounded,
+                              size: 14,
+                              color: t.textSecondary,
+                            ),
+                            onTap: _addTag,
+                            semanticLabel: 'Add tag',
+                          ),
+                        ],
+                      ),
+                    ),
+
                     // ── Lines ───────────────────────────────────────────
                     Expanded(
                       child: SingleChildScrollView(
@@ -296,7 +446,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         child: Column(
                           children: [
                             for (int i = 0; i < _lines.length; i++)
-                              _buildLineRow(context, i),
+                              _buildLineRow(context, i, customEmoji),
                             // Tap-to-add new line at the bottom
                             GestureDetector(
                               onTap: () =>
@@ -359,27 +509,58 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               borderRadius: BorderRadius.circular(14),
               side: BorderSide(color: t.outline),
             ),
-            onSelected: (v) {
-              if (v == 'delete') _deleteNote();
+            onSelected: (v) async {
+              switch (v) {
+                case 'pin':
+                  await _togglePin();
+                case 'duplicate':
+                  await _duplicateNote();
+                case 'move':
+                  await _moveNote();
+                case 'delete':
+                  await _deleteNote();
+              }
             },
             itemBuilder: (ctx) => [
-              PopupMenuItem(
+              _menuItem(
+                ctx,
+                value: 'pin',
+                icon: Icons.push_pin_outlined,
+                label: (_note?.isPinned ?? false) ? 'Unpin note' : 'Pin note',
+              ),
+              _menuItem(
+                ctx,
+                value: 'duplicate',
+                icon: Icons.copy_rounded,
+                label: 'Duplicate',
+              ),
+              _menuItem(
+                ctx,
+                value: 'move',
+                icon: Icons.drive_file_move_outline,
+                label: 'Move to folder',
+              ),
+              _menuItem(
+                ctx,
+                value: 'lock',
+                icon: Icons.lock_outline_rounded,
+                label: 'Lock (coming soon)',
+                enabled: false,
+              ),
+              _menuItem(
+                ctx,
+                value: 'export',
+                icon: Icons.ios_share_rounded,
+                label: 'Export (coming soon)',
+                enabled: false,
+              ),
+              const PopupMenuDivider(),
+              _menuItem(
+                ctx,
                 value: 'delete',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline_rounded,
-                        size: 18, color: t.negative),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Delete note',
-                      style: AppTypeScale.body(
-                        context: ctx,
-                        fontSize: 14,
-                        color: t.negative,
-                      ),
-                    ),
-                  ],
-                ),
+                icon: Icons.delete_outline_rounded,
+                label: 'Move to trash',
+                destructive: true,
               ),
             ],
           ),
@@ -389,23 +570,71 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
   }
 
-  Widget _buildLineRow(BuildContext context, int i) {
+  PopupMenuItem<String> _menuItem(
+    BuildContext context, {
+    required String value,
+    required IconData icon,
+    required String label,
+    bool enabled = true,
+    bool destructive = false,
+  }) {
     final t = context.tokens;
-    final parsed = parseLine(_lines[i]);
-
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: t.outline)),
-      ),
+    final color = !enabled
+        ? t.textSecondary
+        : destructive
+            ? t.negative
+            : t.textPrimary;
+    return PopupMenuItem<String>(
+      value: value,
+      enabled: enabled,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Fixed 36 px emoji slot keeps every line aligned.
-          _EmojiPop(emoji: parsed.emoji),
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: AppTypeScale.body(
+              context: context,
+              fontSize: 14,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-          // Text input (expands)
-          Expanded(
-            child: Focus(
+  Widget _buildLineRow(
+    BuildContext context,
+    int i,
+    Map<String, String> customEmoji,
+  ) {
+    final t = context.tokens;
+    final parsed = parseLine(_lines[i], customEmoji: customEmoji);
+
+    return GestureDetector(
+      onLongPress: parsed.amount == null
+          ? null
+          : () => _copyLineAmount(parsed.amount!),
+      behavior: HitTestBehavior.translucent,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: t.outline)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Fixed 36 px emoji slot keeps every line aligned. Tapping it
+            // stores an explicit emoji at the start of this line's text.
+            GestureDetector(
+              onTap: () => _chooseLineEmoji(i),
+              behavior: HitTestBehavior.opaque,
+              child: _EmojiPop(emoji: parsed.emoji),
+            ),
+
+            // Text input (expands)
+            Expanded(
+              child: Focus(
               onKeyEvent: (node, event) => _onLineKeyEvent(i, node, event),
               child: TextField(
                 controller: _lineControllers[i],
@@ -450,7 +679,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 : const SizedBox.shrink(),
           ),
           const SizedBox(width: 4),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -481,6 +711,54 @@ class _EmojiPop extends StatelessWidget {
         key: ValueKey<String?>(emoji),
         emoji: emoji,
         size: 36,
+      ),
+    );
+  }
+}
+
+// ── Tag chip ─────────────────────────────────────────────────────────────────
+class _TagChip extends StatelessWidget {
+  const _TagChip({required this.tag, required this.onRemove});
+
+  final Tag tag;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.only(left: 11, right: 5, top: 4, bottom: 4),
+      decoration: BoxDecoration(
+        color: t.surfaceSunken,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: t.outline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            tag.name,
+            style: AppTypeScale.label(
+              context: context,
+              fontSize: 12,
+              color: t.textSecondary,
+              letterSpacing: 0,
+            ),
+          ),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: onRemove,
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Icon(
+                Icons.close_rounded,
+                size: 13,
+                color: t.textSecondary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

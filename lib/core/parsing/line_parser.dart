@@ -1,4 +1,5 @@
 import 'emoji_dictionary.dart';
+import 'line_emoji.dart';
 
 /// The result of parsing a single raw text line.
 class ParsedLine {
@@ -159,38 +160,43 @@ ParsedLine parseLine(
       custom ??
       customEmojiOverrides;
 
+  // A leading emoji is an explicit per-line override (Phase 8). It is kept in
+  // the line text, so there is no schema/state to migrate, and it takes
+  // priority over both custom and built-in keyword matches.
+  final (leadingOverride, body) = splitLeadingEmoji(rawText);
+
   // Step 1 — find all core numeric matches (unsigned), filter ignored ones,
   // pick last. The optional leading minus is handled separately so that date
   // separators such as the hyphen in 12-05-2026 are not mistaken for negatives.
   final coreRegex = RegExp(r'\d[\d,]*(?:\.\d+)?');
-  final coreMatches = coreRegex.allMatches(rawText).toList();
+  final coreMatches = coreRegex.allMatches(body).toList();
 
   int? chosenStart;
   int? chosenEnd;
   String? chosenNum;
   for (final m in coreMatches) {
     final numStr = m.group(0)!;
-    if (_isIgnoredNumber(rawText, m.start, m.end, numStr)) continue;
+    if (_isIgnoredNumber(body, m.start, m.end, numStr)) continue;
     chosenStart = m.start;
     chosenEnd = m.end;
     chosenNum = numStr;
   }
 
   double? amount;
-  String displayText = rawText;
+  String displayText = body;
 
   if (chosenStart != null && chosenEnd != null && chosenNum != null) {
-    final suffix = _detectSuffix(rawText, chosenEnd);
+    final suffix = _detectSuffix(body, chosenEnd);
     var value = _parseNumberValue(chosenNum, suffix);
 
     final (expandedStart0, expandedEnd) =
-        _expandSpan(rawText, chosenStart, chosenEnd);
+        _expandSpan(body, chosenStart, chosenEnd);
 
     // Negative sign: a '-' immediately before the (expanded) amount expression,
     // not itself part of another minus (handles '--100' as positive).
     int expandedStart = expandedStart0;
-    if (expandedStart > 0 && rawText[expandedStart - 1] == '-') {
-      final prev2 = expandedStart >= 2 ? rawText[expandedStart - 2] : '';
+    if (expandedStart > 0 && body[expandedStart - 1] == '-') {
+      final prev2 = expandedStart >= 2 ? body[expandedStart - 2] : '';
       if (prev2 != '-' && !RegExp(r'\d').hasMatch(prev2)) {
         value = -value;
         expandedStart = expandedStart - 1;
@@ -198,13 +204,13 @@ ParsedLine parseLine(
     }
 
     amount = value;
-    displayText = '${rawText.substring(0, expandedStart)}${rawText.substring(expandedEnd)}'
+    displayText = '${body.substring(0, expandedStart)}${body.substring(expandedEnd)}'
         .replaceAll(RegExp(r' {2,}'), ' ')
         .trim();
   }
 
   // Step 2 — keyword → emoji (custom overrides take priority).
-  String? emoji;
+  String? emoji = leadingOverride;
   final entries = <MapEntry<String, String>>[];
   if (resolvedCustom != null) {
     for (final e in resolvedCustom.entries) {
@@ -216,16 +222,18 @@ ParsedLine parseLine(
     entries.add(e);
   }
 
-  for (final entry in entries) {
-    final key = entry.key.trim();
-    if (key.isEmpty) continue;
-    final base = RegExp.escape(key);
-    final patternStr =
-        key.endsWith('s') || key.endsWith('S') ? base : '$base(?:es|s)?';
-    final pattern = RegExp('\\b$patternStr\\b', caseSensitive: false);
-    if (pattern.hasMatch(rawText)) {
-      emoji = entry.value;
-      break;
+  if (emoji == null) {
+    for (final entry in entries) {
+      final key = entry.key.trim();
+      if (key.isEmpty) continue;
+      final base = RegExp.escape(key);
+      final patternStr =
+          key.endsWith('s') || key.endsWith('S') ? base : '$base(?:es|s)?';
+      final pattern = RegExp('\\b$patternStr\\b', caseSensitive: false);
+      if (pattern.hasMatch(body)) {
+        emoji = entry.value;
+        break;
+      }
     }
   }
 
