@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#2E5C51</color>
+    <!-- Matches AppDesignTokens.light().surfaceSunken / the Flutter splash
+         background, so the native launch screen and the first Flutter frame
+         are the same colour (no white flash). -->
+    <color name="splash_background">#F1F2EC</color>
 </resources>

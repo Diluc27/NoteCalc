@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../animations/motion.dart';
 import '../theme/tokens/app_design_tokens.dart';
 
 /// Confirmation / information dialog with NoteCalc's tonal surface styling.
+///
+/// Dialogs enter with a short scale + fade on the shared motion curves and
+/// fall back to fade-only under reduce-motion.
 abstract final class AppDialog {
   /// Standard two-action confirmation. Resolves to true when confirmed.
   static Future<bool> confirm(
@@ -14,8 +18,8 @@ abstract final class AppDialog {
     bool destructive = false,
   }) async {
     final t = context.tokens;
-    final result = await showDialog<bool>(
-      context: context,
+    final result = await show<bool>(
+      context,
       builder: (ctx) => AlertDialog(
         backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
@@ -57,10 +61,15 @@ abstract final class AppDialog {
     bool barrierDismissible = true,
   }) {
     final t = context.tokens;
-    return showDialog<T>(
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+
+    return showGeneralDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
-      builder: (ctx) => Dialog(
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: reduceMotion ? AppMotion.fast : AppMotion.base,
+      pageBuilder: (ctx, animation, secondaryAnimation) => Dialog(
         backgroundColor: t.surface,
         surfaceTintColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -70,6 +79,23 @@ abstract final class AppDialog {
         ),
         child: builder(ctx),
       ),
+      transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: AppMotion.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        if (reduceMotion) {
+          return FadeTransition(opacity: curved, child: child);
+        }
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }

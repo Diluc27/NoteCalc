@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/animations/motion.dart';
+import '../../../core/animations/page_transitions.dart' show StaggeredListItem;
 import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_chip.dart';
@@ -11,6 +13,7 @@ import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../data/db/app_database.dart';
+import '../../notes/presentation/widgets/note_open_container.dart';
 import '../providers/search_providers.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -113,14 +116,35 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
               // ── Recents or results ────────────────────────────────────
               Expanded(
-                child: _query.isEmpty
-                    ? _RecentsSection(
-                        recents: recents,
-                        onSelect: _selectRecent,
-                        onRemove: (q) =>
-                            ref.read(recentSearchesProvider.notifier).remove(q),
-                      )
-                    : _ResultsSection(query: _query, onClear: _clear),
+                child: AnimatedSwitcher(
+                  duration: AppMotion.resolve(context, AppMotion.base),
+                  switchInCurve: AppMotion.easeOutCubic,
+                  switchOutCurve: AppMotion.easeOutCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.03),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: _query.isEmpty
+                      ? _RecentsSection(
+                          key: const ValueKey('recents'),
+                          recents: recents,
+                          onSelect: _selectRecent,
+                          onRemove: (q) => ref
+                              .read(recentSearchesProvider.notifier)
+                              .remove(q),
+                        )
+                      : _ResultsSection(
+                          key: ValueKey('results-$_query'),
+                          query: _query,
+                          onClear: _clear,
+                        ),
+                ),
               ),
             ],
           ),
@@ -196,6 +220,7 @@ class _SearchBar extends StatelessWidget {
 // ── Recent searches ──────────────────────────────────────────────────────────
 class _RecentsSection extends StatelessWidget {
   const _RecentsSection({
+    super.key,
     required this.recents,
     required this.onSelect,
     required this.onRemove,
@@ -257,7 +282,7 @@ class _RecentsSection extends StatelessWidget {
 
 // ── Results ──────────────────────────────────────────────────────────────────
 class _ResultsSection extends ConsumerWidget {
-  const _ResultsSection({required this.query, required this.onClear});
+  const _ResultsSection({super.key, required this.query, required this.onClear});
 
   final String query;
   final VoidCallback onClear;
@@ -282,17 +307,25 @@ class _ResultsSection extends ConsumerWidget {
           );
         }
 
-        return ListView(
+         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
             SectionHeader(
               label:
                   '${notes.length} ${notes.length == 1 ? 'result' : 'results'}',
             ),
-            for (final note in notes)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _ResultCard(note: note, query: query),
+            for (var i = 0; i < notes.length; i++)
+              StaggeredListItem(
+                key: ValueKey('result-${notes[i].id}'),
+                index: i,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: NoteOpenContainer(
+                    noteId: notes[i].id,
+                    builder: (context, open) =>
+                        _ResultCard(note: notes[i], query: query, onTap: open),
+                  ),
+                ),
               ),
           ],
         );
@@ -302,10 +335,11 @@ class _ResultsSection extends ConsumerWidget {
 }
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.note, required this.query});
+  const _ResultCard({required this.note, required this.query, required this.onTap});
 
   final Note note;
   final String query;
+  final VoidCallback onTap;
 
   /// Finds the first content line containing [query] (case-insensitive).
   String? _findSnippet() {
@@ -323,7 +357,7 @@ class _ResultCard extends StatelessWidget {
     final highlightBg = t.accent.withValues(alpha: 0.14);
 
     return AppCard(
-      onTap: () => context.push('/notes/${note.id}'),
+      onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

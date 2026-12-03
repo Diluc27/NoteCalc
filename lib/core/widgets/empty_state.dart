@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../animations/motion.dart';
 import '../theme/tokens/app_design_tokens.dart';
 
 /// Kinds of empty state used across the app. Each is drawn in code with a
@@ -14,22 +15,87 @@ class EmptyIllustration extends StatelessWidget {
     this.size = 96,
   });
 
+  /// Global kill switch for the ambient float.
+  ///
+  /// Widget/golden tests disable it (`test/flutter_test_config.dart`) so
+  /// `pumpAndSettle` can finish — a repeating animation never settles.
+  static bool idleMotionEnabled = true;
+
   final EmptyIllustrationKind kind;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+    final art = CustomPaint(
+      size: Size.square(size),
+      painter: _EmptyPainter(
+        kind: kind,
+        accent: t.accent,
+        soft: t.accent.withValues(alpha: 0.18),
+      ),
+    );
+
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _EmptyPainter(
-          kind: kind,
-          accent: t.accent,
-          soft: t.accent.withValues(alpha: 0.18),
-        ),
-      ),
+      child: idleMotionEnabled && !reduceMotion
+          ? _IdleFloat(child: art)
+          : art,
+    );
+  }
+}
+
+/// Very slow, very small vertical drift that keeps the empty screen alive
+/// without pulling the eye away from the message.
+class _IdleFloat extends StatefulWidget {
+  const _IdleFloat({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_IdleFloat> createState() => _IdleFloatState();
+}
+
+class _IdleFloatState extends State<_IdleFloat>
+    with SingleTickerProviderStateMixin {
+  static const _period = Duration(milliseconds: 2600);
+  static const _amplitude = 5.0;
+
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: _period)..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+    if (reduceMotion) return widget.child;
+
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, child) {
+        // Ease in and out of the drift with a sine wave so there is no
+        // visible turnaround at either end.
+        final phase = Curves.easeInOut.transform(
+          (1 - (2 * _ctrl.value - 1).abs()).clamp(0.0, 1.0),
+        );
+        return Transform.translate(
+          offset: Offset(0, -_amplitude * phase),
+          child: child,
+        );
+      },
+      child: widget.child,
     );
   }
 }

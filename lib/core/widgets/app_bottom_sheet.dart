@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../animations/motion.dart';
 import '../theme/tokens/app_design_tokens.dart';
 
 /// Bottom sheet shell with a grabber and optional title/subtitle.
@@ -13,12 +14,19 @@ abstract final class AppBottomSheet {
     bool useSafeArea = true,
   }) {
     final t = context.tokens;
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: isScrollControlled,
       useSafeArea: useSafeArea,
       backgroundColor: t.surface,
       barrierColor: Colors.black.withValues(alpha: 0.45),
+      sheetAnimationStyle: AnimationStyle(
+        duration: reduceMotion ? AppMotion.fast : AppMotion.base,
+        reverseDuration: reduceMotion ? AppMotion.fast : AppMotion.base,
+        curve: AppMotion.easeOutCubic,
+        reverseCurve: AppMotion.easeOutCubic,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(t.radius28),

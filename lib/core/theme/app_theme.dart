@@ -279,6 +279,17 @@ abstract final class AppTheme {
         ),
       ),
 
+      // ── Page transitions ───────────────────────────────────────────────
+      // GoRouter routes supply their own shared-axis transitions; this theme
+      // covers imperative pushes (licence page, system routes) and opts into
+      // Android's predictive back gesture where the platform supports it.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
+        },
+      ),
+
       // ── Progress indicator ─────────────────────────────────────────────
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: cs.primary,

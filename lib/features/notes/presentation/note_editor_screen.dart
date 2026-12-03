@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../core/animations/motion.dart';
 import '../../../core/parsing/note_parser.dart';
 import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/utils/formatters.dart';
@@ -13,6 +13,7 @@ import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/content_width.dart';
 import '../../../core/widgets/emoji_badge.dart';
+import '../../../core/widgets/pressable_scale.dart';
 import '../../../data/providers/data_providers.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
@@ -201,16 +202,24 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       destructive: true,
     );
     if (confirmed && mounted) {
+      AppHaptics.medium(context);
       _saveTimer?.cancel();
       await ref.read(notesRepositoryProvider).deleteNote(widget.noteId);
-      if (mounted) context.pop();
+      if (mounted) Navigator.of(context).maybePop();
     }
   }
 
   // ── Copy total ────────────────────────────────────────────────────────────
   Future<void> _copyTotal() async {
+    AppHaptics.selection(context);
     await Clipboard.setData(ClipboardData(text: formatAmount(_total)));
     if (mounted) AppSnackBar.show(context, message: 'Total copied');
+  }
+
+  /// Closes the editor whether it is a pushed route or an OpenContainer
+  /// (container transform) route.
+  void _close() {
+    Navigator.of(context).maybePop();
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -226,72 +235,95 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
 
     final lineCount = _lines.where((l) => l.trim().isNotEmpty).length;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
 
     return Scaffold(
+      // The keyboard inset is animated by hand below instead of being applied
+      // instantly by the Scaffold, so the sticky total bar glides up with the
+      // keyboard rather than jumping.
+      resizeToAvoidBottomInset: false,
       appBar: _buildAppBar(context),
-      body: ContentWidth(
+      body: AnimatedPadding(
+        duration:
+            reduceMotion ? Duration.zero : AppMotion.base,
+        curve: AppMotion.easeOutCubic,
+        padding: EdgeInsets.only(bottom: keyboardInset),
         child: Column(
           children: [
-            // ── Borderless title ──────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-              child: TextField(
-                controller: _titleController,
-                cursorColor: t.accent,
-                style: AppTypeScale.display(
-                  context: context,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Untitled',
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                  hintStyle: AppTypeScale.display(
-                    context: context,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: t.textSecondary.withValues(alpha: 0.65),
-                  ),
-                ),
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => _scheduleSave(),
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) {
-                  if (_lineFocusNodes.isNotEmpty) {
-                    _lineFocusNodes.first.requestFocus();
-                  }
-                },
-              ),
-            ),
-
-            // ── Lines ─────────────────────────────────────────────────────
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+              child: ContentWidth(
                 child: Column(
                   children: [
-                    for (int i = 0; i < _lines.length; i++)
-                      _buildLineRow(context, i),
-                    // Tap-to-add new line at the bottom
-                    GestureDetector(
-                      onTap: () => _insertLineAfter(_lines.length - 1, ''),
-                      behavior: HitTestBehavior.opaque,
-                      child: const SizedBox(height: 64, width: double.infinity),
+                    // ── Borderless title ────────────────────────────────
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                      child: TextField(
+                        controller: _titleController,
+                        cursorColor: t.accent,
+                        style: AppTypeScale.display(
+                          context: context,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Untitled',
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 8),
+                          hintStyle: AppTypeScale.display(
+                            context: context,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: t.textSecondary.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (_) => _scheduleSave(),
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) {
+                          if (_lineFocusNodes.isNotEmpty) {
+                            _lineFocusNodes.first.requestFocus();
+                          }
+                        },
+                      ),
+                    ),
+
+                    // ── Lines ───────────────────────────────────────────
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < _lines.length; i++)
+                              _buildLineRow(context, i),
+                            // Tap-to-add new line at the bottom
+                            GestureDetector(
+                              onTap: () =>
+                                  _insertLineAfter(_lines.length - 1, ''),
+                              behavior: HitTestBehavior.opaque,
+                              child: const SizedBox(
+                                height: 64,
+                                width: double.infinity,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
+
+            // ── Sticky total bar ─────────────────────────────────────────
+            _TotalBar(
+              total: _total,
+              lineCount: lineCount,
+              onCopy: _copyTotal,
+            ),
           ],
         ),
-      ),
-
-      // ── Sticky total bar ─────────────────────────────────────────────────
-      bottomNavigationBar: _TotalBar(
-        total: _total,
-        lineCount: lineCount,
-        onCopy: _copyTotal,
       ),
     );
   }
@@ -300,16 +332,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final t = context.tokens;
 
     return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
-        onPressed: () async {
-          _saveTimer?.cancel();
-          await _save();
-          if (mounted) {
-            // ignore: use_build_context_synchronously
-            context.pop();
-          }
-        },
+      leading: PressableScale(
+        child: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+          onPressed: () async {
+            _saveTimer?.cancel();
+            await _save();
+            if (mounted) _close();
+          },
+        ),
       ),
       actions: [
         PopupMenuButton<String>(
@@ -359,7 +390,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // Fixed 36 px emoji slot keeps every line aligned.
-          EmojiBadge(emoji: parsed.emoji, size: 36),
+          _EmojiPop(emoji: parsed.emoji),
 
           // Text input (expands)
           Expanded(
@@ -414,6 +445,36 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 }
 
+// ── Emoji slot with a pop when the match changes ─────────────────────────────
+class _EmojiPop extends StatelessWidget {
+  const _EmojiPop({required this.emoji});
+
+  final String? emoji;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppMotion.resolve(context, AppMotion.fast);
+    return AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: AppMotion.gentleSpring,
+      switchOutCurve: AppMotion.easeOutCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.5, end: 1).animate(animation),
+          child: child,
+        ),
+      ),
+      child: EmojiBadge(
+        // Keying by the emoji restarts the pop whenever the match changes.
+        key: ValueKey<String?>(emoji),
+        emoji: emoji,
+        size: 36,
+      ),
+    );
+  }
+}
+
 // ── Sticky total bar ─────────────────────────────────────────────────────────
 class _TotalBar extends StatelessWidget {
   const _TotalBar({
@@ -429,6 +490,7 @@ class _TotalBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
     // Above ~150% text the right-hand stats and the total no longer fit side
     // by side, so the line count moves next to the "Total" label instead.
     final stackStats = MediaQuery.textScalerOf(context).scale(16) > 22;
@@ -447,18 +509,7 @@ class _TotalBar extends StatelessWidget {
         else
           _label(context, t),
         const SizedBox(height: 2),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          child: AmountText(
-            total,
-            key: ValueKey(total),
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: t.accent,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
+        _AnimatedTotal(total: total, reduceMotion: reduceMotion),
       ],
     );
 
@@ -480,17 +531,19 @@ class _TotalBar extends StatelessWidget {
                   _lineCount(context, t),
                 ],
                 const SizedBox(width: 10),
-                IconButton(
-                  onPressed: onCopy,
-                  tooltip: 'Copy total',
-                  style: IconButton.styleFrom(
-                    backgroundColor: t.surfaceSunken,
-                    foregroundColor: t.accent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(t.radius10),
+                PressableScale(
+                  child: IconButton(
+                    onPressed: onCopy,
+                    tooltip: 'Copy total',
+                    style: IconButton.styleFrom(
+                      backgroundColor: t.surfaceSunken,
+                      foregroundColor: t.accent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(t.radius10),
+                      ),
                     ),
+                    icon: const Icon(Icons.copy_rounded, size: 18),
                   ),
-                  icon: const Icon(Icons.copy_rounded, size: 18),
                 ),
               ],
             ),
@@ -518,4 +571,49 @@ class _TotalBar extends StatelessWidget {
           color: t.textSecondary,
         ),
       );
+}
+
+/// Counts the total up/down on every change and adds a small pulse.
+///
+/// [TweenAnimationBuilder] animates from the previously rendered value to the
+/// new one. The inner builder is re-keyed by the target so the pulse restarts
+/// once per change, not on every frame.
+class _AnimatedTotal extends StatelessWidget {
+  const _AnimatedTotal({required this.total, required this.reduceMotion});
+
+  final double total;
+  final bool reduceMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final duration = reduceMotion ? Duration.zero : AppMotion.base;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: total),
+      duration: duration,
+      curve: AppMotion.easeOutCubic,
+      builder: (context, value, _) {
+        return TweenAnimationBuilder<double>(
+          key: ValueKey(total),
+          tween: Tween<double>(begin: 1.035, end: 1),
+          duration: reduceMotion ? Duration.zero : AppMotion.fast,
+          curve: AppMotion.easeOutCubic,
+          builder: (context, scale, child) => Transform.scale(
+            scale: scale,
+            alignment: Alignment.centerLeft,
+            child: child,
+          ),
+          child: AmountText(
+            value,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: t.accent,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+      },
+    );
+  }
 }

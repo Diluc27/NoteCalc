@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../animations/motion.dart';
 import '../theme/tokens/app_design_tokens.dart';
+import 'pressable_scale.dart';
 
 /// A single grouped-list row: leading icon in a soft tile, title, optional
 /// subtitle and trailing widget, with a chevron for navigable rows.
@@ -43,8 +45,13 @@ class AppListTile extends StatelessWidget {
     final stackTrailing = trailing != null &&
         MediaQuery.textScalerOf(context).scale(14.5) > 20;
 
-    return InkWell(
-      onTap: interactive ? onTap : null,
+    final row = InkWell(
+      onTap: interactive
+          ? () {
+              AppHaptics.selection(context);
+              onTap!();
+            }
+          : null,
       child: Padding(
         padding: padding,
         child: stackTrailing
@@ -80,6 +87,9 @@ class AppListTile extends StatelessWidget {
               ),
       ),
     );
+
+    if (!interactive) return row;
+    return PressableScale(child: row);
   }
 
   List<Widget> _leading(
