@@ -1,5 +1,4 @@
 import 'package:animations/animations.dart' show SharedAxisTransition;
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +12,6 @@ import 'package:notecalc/core/widgets/app_dialog.dart';
 import 'package:notecalc/core/widgets/empty_state.dart';
 import 'package:notecalc/core/widgets/pressable_scale.dart';
 import 'package:notecalc/core/widgets/swipe_to_delete.dart';
-import 'package:notecalc/data/db/app_database.dart';
 import 'package:notecalc/data/providers/data_providers.dart';
 import 'package:notecalc/data/repositories/notes_repository.dart';
 import 'package:notecalc/features/folders/providers/folders_providers.dart';
@@ -21,6 +19,8 @@ import 'package:notecalc/features/notes/presentation/note_editor_screen.dart';
 import 'package:notecalc/features/notes/presentation/widgets/note_open_container.dart';
 import 'package:notecalc/features/notes/providers/notes_providers.dart';
 import 'package:notecalc/features/settings/providers/settings_providers.dart';
+
+import 'helpers/test_db.dart';
 
 /// Phase 7 — motion vocabulary, reduce-motion fallbacks, press feedback,
 /// container transform, swipe-to-delete and the ambient empty-state float.
@@ -88,6 +88,8 @@ void main() {
             ),
             activeNotesProvider.overrideWith((ref) => Stream.value(const [])),
             foldersListProvider.overrideWith((ref) => Stream.value(const [])),
+            allTagsProvider.overrideWith((ref) => Stream.value(const [])),
+            noteTagMapProvider.overrideWith((ref) => Stream.value(const {})),
           ],
           child: const NoteCalcApp(),
         ),
@@ -368,41 +370,44 @@ void main() {
   group('container transform', () {
     testWidgets('a card opens the editor and closes back to the card',
         (tester) async {
-      final db = AppDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final id = await NotesRepository(db).createNote(
-        title: 'Boxed note',
-        content: 'coffee 20',
-      );
+      final db = openTestDatabase();
+      try {
+        final id = await NotesRepository(db).createNote(
+          title: 'Boxed note',
+          content: 'coffee 20',
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [appDatabaseProvider.overrideWithValue(db)],
-          child: _scoped(
-            child: Scaffold(
-              body: Center(
-                child: NoteOpenContainer(
-                  noteId: id,
-                  builder: (context, open) => AppCard(
-                    onTap: open,
-                    child: const Text('Open note'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [appDatabaseProvider.overrideWithValue(db)],
+            child: _scoped(
+              child: Scaffold(
+                body: Center(
+                  child: NoteOpenContainer(
+                    noteId: id,
+                    builder: (context, open) => AppCard(
+                      onTap: open,
+                      child: const Text('Open note'),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('Open note'));
-      await tester.pumpAndSettle();
-      expect(find.byType(NoteEditorScreen), findsOneWidget);
+        await tester.tap(find.text('Open note'));
+        await tester.pumpAndSettle();
+        expect(find.byType(NoteEditorScreen), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(NoteEditorScreen), findsNothing);
-      expect(find.text('Open note'), findsOneWidget);
+        expect(find.byType(NoteEditorScreen), findsNothing);
+        expect(find.text('Open note'), findsOneWidget);
+      } finally {
+        await disposeWidgetTreeAndDb(tester, db);
+      }
     });
   });
 

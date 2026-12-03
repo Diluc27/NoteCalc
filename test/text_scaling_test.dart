@@ -1,4 +1,3 @@
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +16,8 @@ import 'package:notecalc/features/search/presentation/search_screen.dart';
 import 'package:notecalc/features/search/providers/search_providers.dart';
 import 'package:notecalc/features/settings/presentation/settings_screen.dart';
 import 'package:notecalc/features/settings/providers/settings_providers.dart';
+
+import 'helpers/test_db.dart';
 
 /// Phase 6 requires every screen to stay legible at 200% text size. These
 /// tests pump each major screen at that scale and fail on any layout overflow.
@@ -99,27 +100,30 @@ void main() {
   });
 
   testWidgets('editor at 200% text has no overflow', (tester) async {
-    final db = AppDatabase(NativeDatabase.memory());
-    addTearDown(db.close);
-    final id =
-        await NotesRepository(db).createNote(title: 'Morning Coffee Run');
-    await NotesRepository(db).updateNote(
-      id: id,
-      content: 'coffee 150\ncroissant 65\ntip 20\noat milk',
-      total: 235,
-    );
+    final db = openTestDatabase();
+    try {
+      final id =
+          await NotesRepository(db).createNote(title: 'Morning Coffee Run');
+      await NotesRepository(db).updateNote(
+        id: id,
+        content: 'coffee 150\ncroissant 65\ntip 20\noat milk',
+        total: 235,
+      );
 
-    await _pumpPhone(
-      tester,
-      _scaledApp(
-        home: NoteEditorScreen(noteId: id),
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
-      ),
-    );
+      await _pumpPhone(
+        tester,
+        _scaledApp(
+          home: NoteEditorScreen(noteId: id),
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+        ),
+      );
 
-    expect(find.text('Total'), findsOneWidget);
-    expect(find.text('4 lines'), findsOneWidget);
-    expect(find.byTooltip('Copy total'), findsOneWidget);
+      expect(find.text('Total'), findsOneWidget);
+      expect(find.text('4 lines'), findsOneWidget);
+      expect(find.byTooltip('Copy total'), findsOneWidget);
+    } finally {
+      await disposeWidgetTreeAndDb(tester, db);
+    }
   });
 
   testWidgets('settings at 200% text has no overflow', (tester) async {
@@ -145,6 +149,7 @@ void main() {
         overrides: [
           foldersListProvider.overrideWith((ref) => Stream.value([_folder])),
           noteCountPerFolderProvider.overrideWith((ref) => {1: 2}),
+          unfiledNoteCountProvider.overrideWith((ref) async => 0),
         ],
       ),
     );

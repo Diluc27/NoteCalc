@@ -25,6 +25,7 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
 
   /// Builds the `ORDER BY` terms for the configured sort options.
   ///
+  /// Pinned notes always come first, then the configured sort applies.
   /// Title sorting is case-insensitive (SQLite `LOWER`), and every mode gets a
   /// stable secondary term so notes with equal keys never jump around.
   List<OrderingTerm Function($NotesTable)> _orderTerms(
@@ -39,6 +40,7 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
       SortBy.title => (t) => OrderingTerm(expression: t.title.lower(), mode: mode),
     };
     return [
+      (t) => OrderingTerm(expression: t.isPinned, mode: OrderingMode.desc),
       primary,
       (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
     ];

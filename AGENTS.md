@@ -41,11 +41,19 @@ human or agent session that changes this repository.
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter analyze
-flutter test
+flutter test --timeout 120s
 flutter build apk --debug
 ```
 
 Use `;` to chain commands in PowerShell, never `&&` or `||`.
+
+## Testing rules
+
+- **Always pass `--timeout 120s` and run `flutter test` in the foreground** (never background it or pipe/orphan it; always let it finish or terminate cleanly).
+- **In-memory database in widget tests:** open with `openTestDatabase()` from `test/helpers/test_db.dart` (`AppDatabase(NativeDatabase.memory())`) and pass `appDatabaseProvider.overrideWithValue(db)` (or override every watched Drift provider, including `allTagsProvider`, `noteTagMapProvider`, and `unfiledNoteCountProvider`) so widget tests never open the on-disk app database.
+- **Dispose widget tree and flush timers before closing the DB:** do **not** call `addTearDown(db.close)` or `tearDown(db.close)` directly on a mounted `testWidgets` tree. Always wrap widget-test bodies in `try { ... } finally { await disposeWidgetTreeAndDb(tester, db); }` (`pumpWidget(const SizedBox.shrink())`, advance frames `pump(Duration.zero)` + `pump(const Duration(milliseconds: 1))` so Riverpod disposals and Drift's `StreamQueryStore.markAsClosed` timers fire cleanly inside `FakeAsync`, then close `db` via `tester.runAsync`).
+- **Settling animations:** avoid `pumpAndSettle()` on screens with repeating tickers (use `EmptyIllustration.idleMotionEnabled = false` via `flutter_test_config.dart`, or advance animations with bounded `pump(Duration(...))` calls).
+- **Golden images:** never run `--update-goldens` or overwrite golden PNGs unless an intentional UI change in the active phase explains every diff; inspect `git diff --stat -- test/golden/goldens/` before keeping any golden change.
 
 ## CI
 

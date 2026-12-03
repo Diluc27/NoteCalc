@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -22,6 +21,8 @@ import 'package:notecalc/features/search/presentation/search_screen.dart';
 import 'package:notecalc/features/search/providers/search_providers.dart';
 import 'package:notecalc/features/settings/presentation/settings_screen.dart';
 import 'package:notecalc/features/settings/providers/settings_providers.dart';
+
+import '../helpers/test_db.dart';
 
 /// Allows tiny anti-aliasing differences between host platforms while still
 /// failing on real visual regressions. Goldens are generated on Windows and
@@ -250,9 +251,11 @@ void main() {
   group('editor golden', () {
     late AppDatabase db;
     late int noteId;
+    var dbClosed = false;
 
     setUp(() async {
-      db = AppDatabase(NativeDatabase.memory());
+      db = openTestDatabase();
+      dbClosed = false;
       noteId = await NotesRepository(db).createNote(title: 'Morning Coffee Run');
       await NotesRepository(db).updateNote(
         id: noteId,
@@ -262,37 +265,47 @@ void main() {
     });
 
     tearDown(() async {
-      await db.close();
+      if (!dbClosed) await db.close();
     });
 
     testWidgets('light', (tester) async {
-      await _pumpScreen(
-        tester,
-        _app(
-          home: NoteEditorScreen(noteId: noteId),
-          theme: AppTheme.light,
-          overrides: [appDatabaseProvider.overrideWithValue(db)],
-        ),
-      );
-      await expectLater(
-        find.byType(NoteEditorScreen),
-        matchesGoldenFile('goldens/editor_light.png'),
-      );
+      try {
+        await _pumpScreen(
+          tester,
+          _app(
+            home: NoteEditorScreen(noteId: noteId),
+            theme: AppTheme.light,
+            overrides: [appDatabaseProvider.overrideWithValue(db)],
+          ),
+        );
+        await expectLater(
+          find.byType(NoteEditorScreen),
+          matchesGoldenFile('goldens/editor_light.png'),
+        );
+      } finally {
+        dbClosed = true;
+        await disposeWidgetTreeAndDb(tester, db);
+      }
     });
 
     testWidgets('dark', (tester) async {
-      await _pumpScreen(
-        tester,
-        _app(
-          home: NoteEditorScreen(noteId: noteId),
-          theme: AppTheme.dark,
-          overrides: [appDatabaseProvider.overrideWithValue(db)],
-        ),
-      );
-      await expectLater(
-        find.byType(NoteEditorScreen),
-        matchesGoldenFile('goldens/editor_dark.png'),
-      );
+      try {
+        await _pumpScreen(
+          tester,
+          _app(
+            home: NoteEditorScreen(noteId: noteId),
+            theme: AppTheme.dark,
+            overrides: [appDatabaseProvider.overrideWithValue(db)],
+          ),
+        );
+        await expectLater(
+          find.byType(NoteEditorScreen),
+          matchesGoldenFile('goldens/editor_dark.png'),
+        );
+      } finally {
+        dbClosed = true;
+        await disposeWidgetTreeAndDb(tester, db);
+      }
     });
   });
 
@@ -343,6 +356,7 @@ void main() {
           theme: AppTheme.light,
           overrides: [
             foldersListProvider.overrideWith((ref) => Stream.value(const [])),
+            unfiledNoteCountProvider.overrideWith((ref) async => 0),
           ],
         ),
       );
