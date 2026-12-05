@@ -1,13 +1,17 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/animations/motion.dart';
 import '../../../core/parsing/line_emoji.dart';
 import '../../../core/parsing/note_parser.dart';
+import '../../../core/parsing/number_words_parser.dart';
 import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/app_logger.dart';
@@ -47,7 +51,7 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
 
 class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     with WidgetsBindingObserver {
-  // ── State ────────────────────────────────────────────────────────────────
+  // â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   late final TextEditingController _titleController;
   final List<TextEditingController> _lineControllers = [];
   final List<FocusNode> _lineFocusNodes = [];
@@ -68,7 +72,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
   Timer? _totalTimer;
   bool _dirty = false;
 
-  // ── Lifecycle ────────────────────────────────────────────────────────────
+  // â”€â”€ Speech dictation (Phase 12b) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  final SpeechToText _speech = SpeechToText();
+  bool _isListening = false;
+  bool _speechInitializing = false;
+  int _dictationLineIndex = -1;
+  String _dictationBaseText = '';
+
+  // â”€â”€ Lifecycle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   @override
   void initState() {
     super.initState();
@@ -249,6 +260,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     if (_secureWindowApplied) {
       unawaited(_lockPlatform.setSecure(false));
     }
+    unawaited(_speech.stop());
     // Best-effort flush: cancel the debounce and write immediately so a
     // system back / route pop does not lose the last keystroke.
     _saveTimer?.cancel();
@@ -268,7 +280,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     super.dispose();
   }
 
-  // ── Line editing ─────────────────────────────────────────────────────────
+  // â”€â”€ Line editing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   void _onLineChanged(int index, String value) {
     // Detect Enter key via newline character inserted by the soft keyboard
     if (value.contains('\n')) {
@@ -334,7 +346,274 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     _scheduleSave();
   }
 
-  // ── Total & save ─────────────────────────────────────────────────────────
+  // â”€â”€ Total & save â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // â”€â”€ Speech dictation (Phase 12b) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  int _currentLineIndex() {
+    for (var i = 0; i < _lineFocusNodes.length; i++) {
+      if (_lineFocusNodes[i].hasFocus) return i;
+    }
+    return _lines.isEmpty ? -1 : _lines.length - 1;
+  }
+
+  Future<void> _toggleDictation() async {
+    if (_isListening) {
+      await _stopDictation();
+      return;
+    }
+    await _startDictation();
+  }
+
+  Future<void> _startDictation() async {
+    if (_speechInitializing || _locked || !_loaded) return;
+    final lineIndex = _currentLineIndex();
+    if (lineIndex < 0) return;
+
+    setState(() => _speechInitializing = true);
+    try {
+      final available = await _speech.initialize(
+        onStatus: _onSpeechStatus,
+        onError: _onSpeechError,
+      );
+      if (!mounted) return;
+      if (!available) {
+        setState(() => _speechInitializing = false);
+        _showDictationUnavailable();
+        return;
+      }
+
+      // speech_to_text requests mic+speech permission on initialize. If the
+      // user denied access, show a clear rationale and a graceful disabled state.
+      final hasPermission = await _speech.hasPermission;
+      if (!hasPermission) {
+        setState(() => _speechInitializing = false);
+        _showDictationPermissionDenied();
+        return;
+      }
+
+      _dictationLineIndex = lineIndex;
+      _dictationBaseText = _lineControllers[lineIndex].text;
+
+      setState(() {
+        _speechInitializing = false;
+        _isListening = true;
+      });
+
+      await _speech.listen(
+        onResult: _onSpeechResult,
+        listenOptions: SpeechListenOptions(
+          partialResults: true,
+          cancelOnError: false,
+          listenMode: ListenMode.dictation,
+          listenFor: const Duration(minutes: 2),
+          pauseFor: const Duration(seconds: 3),
+          autoPunctuation: true,
+        ),
+      );
+    } catch (e, st) {
+      AppLogger.error('Speech init failed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _speechInitializing = false;
+        _isListening = false;
+      });
+      _showDictationUnavailable();
+    }
+  }
+
+  Future<void> _stopDictation() async {
+    if (!_isListening && !_speechInitializing) return;
+    try {
+      await _speech.stop();
+    } catch (_) {
+      // Ignore stop errors; status callback will reset state.
+    }
+    if (!mounted) return;
+    setState(() {
+      _isListening = false;
+      _speechInitializing = false;
+    });
+  }
+
+  void _onSpeechStatus(String status) {
+    if (!mounted) return;
+    if (status == 'notListening' || status == 'done') {
+      final wasListening = _isListening;
+      setState(() {
+        _isListening = false;
+        _speechInitializing = false;
+      });
+      // A pause/end-of-utterance starts the next line (Phase 12b).
+      if (wasListening &&
+          _dictationLineIndex >= 0 &&
+          _dictationLineIndex < _lines.length) {
+        final currentText = _lineControllers[_dictationLineIndex].text.trim();
+        if (currentText.isNotEmpty) {
+          _insertLineAfter(_dictationLineIndex, '');
+        }
+        // Prevent double-advance when both a final result and a pause status fire.
+        _dictationLineIndex = -1;
+        _dictationBaseText = '';
+      }
+    } else if (status == 'listening') {
+      setState(() => _isListening = true);
+    }
+  }
+
+  void _onSpeechError(SpeechRecognitionError error) {
+    if (!mounted) return;
+    final permanent = error.permanent;
+    final msg = error.errorMsg.toLowerCase();
+    final isPermission = msg.contains('permission') || msg.contains('denied');
+    setState(() {
+      _isListening = false;
+      _speechInitializing = false;
+    });
+    if (isPermission) {
+      _showDictationPermissionDenied();
+      return;
+    }
+    if (permanent) {
+      AppLogger.error('Speech error', error.errorMsg);
+      AppSnackBar.show(
+        context,
+        message: 'Voice input is unavailable. Check microphone access.',
+        icon: Icons.mic_off_rounded,
+      );
+    }
+    // Non-permanent errors (e.g. no match) are ignored so the user can retry.
+  }
+
+  void _onSpeechResult(SpeechRecognitionResult result) {
+    if (!mounted) return;
+    if (_dictationLineIndex < 0 || _dictationLineIndex >= _lines.length) return;
+
+    final raw = result.recognizedWords.trim();
+    if (raw.isEmpty) return;
+
+    final newLinePattern = RegExp(r'\bnew\s+line\b|\bnewline\b', caseSensitive: false);
+    final hasNewLineCommand = newLinePattern.hasMatch(raw);
+
+    // Only act on "new line" commands on final results to avoid creating
+    // duplicate lines from repeated partial updates.
+    if (!result.finalResult) {
+      final preview = raw.replaceAll(newLinePattern, ' ').trim();
+      final parsed = parseSpokenNumbers(preview);
+      _setLineText(_dictationLineIndex, _joinDictation(_dictationBaseText, parsed));
+      return;
+    }
+
+    final segments = raw
+        .split(newLinePattern)
+        .map((s) => parseSpokenNumbers(s.trim()))
+        .toList();
+    if (segments.isEmpty) return;
+
+    final first = segments.first;
+    _setLineText(_dictationLineIndex, _joinDictation(_dictationBaseText, first));
+
+    // Explicit "new line" commands commit segments into new lines.
+    if (hasNewLineCommand && segments.length > 1) {
+      var targetIndex = _dictationLineIndex;
+      for (var i = 1; i < segments.length; i++) {
+        final segment = segments[i];
+        final isLast = i == segments.length - 1;
+        if (segment.isEmpty && !isLast) {
+          _insertLineAfter(targetIndex, '');
+          targetIndex = targetIndex + 1;
+          continue;
+        }
+        _insertLineAfter(targetIndex, segment);
+        targetIndex = targetIndex + 1;
+        if (isLast) {
+          _dictationLineIndex = targetIndex;
+          _dictationBaseText = '';
+        }
+      }
+      if (segments.last.isEmpty) {
+        _dictationLineIndex = targetIndex;
+        _dictationBaseText = '';
+      }
+      // The line was already advanced by the command; pause handler should not
+      // add another empty line for this same utterance.
+      if (_dictationLineIndex >= 0 &&
+          _dictationLineIndex < _lines.length &&
+          _lineControllers[_dictationLineIndex].text.trim().isEmpty) {
+        // Landed on a fresh empty line - keep it as the next dictation target.
+      } else {
+        // Landed on a line with content; mark as consumed so pause won't double-add.
+        _dictationLineIndex = -1;
+        _dictationBaseText = '';
+      }
+      return;
+    }
+
+    // Final result with no new-line command: commit this utterance and let the
+    // pause status advance to the next line.
+    _dictationBaseText = _lineControllers[_dictationLineIndex].text;
+  }
+
+  String _joinDictation(String base, String dictated) {
+    if (dictated.isEmpty) return base;
+    if (base.isEmpty) return dictated;
+    final separator = base.endsWith(' ') ? '' : ' ';
+    return '$base$separator$dictated';
+  }
+
+  void _setLineText(int index, String text) {
+    if (index < 0 || index >= _lines.length) return;
+    _lines[index] = text;
+    final controller = _lineControllers[index];
+    controller.value = controller.value.copyWith(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+      composing: TextRange.empty,
+    );
+    setState(() {});
+    _scheduleTotal();
+    _scheduleSave();
+  }
+
+  void _showDictationPermissionDenied() {
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final t = dialogContext.tokens;
+        return AlertDialog(
+          title: Text(
+            'Microphone permission needed',
+            style: AppTypeScale.title(
+              context: dialogContext,
+              color: t.textPrimary,
+            ),
+          ),
+          content: Text(
+            'NoteCalc needs microphone and speech recognition access to turn your voice into note lines. You can allow access in system settings.',
+            style: AppTypeScale.body(
+              context: dialogContext,
+              color: t.textSecondary,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Not now'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showDictationUnavailable() {
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      message: 'Voice input is not available on this device.',
+      icon: Icons.mic_off_rounded,
+    );
+  }
+
   void _scheduleTotal() {
     _totalTimer?.cancel();
     _totalTimer = Timer(const Duration(milliseconds: 200), _recomputeTotal);
@@ -387,7 +666,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     await _save();
   }
 
-  // ── Menu actions ──────────────────────────────────────────────────────────
+  // â”€â”€ Menu actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<void> _saveNow() async {
     await flushPendingSave();
@@ -553,7 +832,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     await ref.read(tagsRepositoryProvider).setTagsForNote(widget.noteId, ids);
   }
 
-  // ── Copy total / line amount ──────────────────────────────────────────────
+  // â”€â”€ Copy total / line amount â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Future<void> _copyTotal() async {
     AppHaptics.selection(context);
     await Clipboard.setData(ClipboardData(text: formatAmount(_total)));
@@ -604,7 +883,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     }
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────
+  // â”€â”€ Build â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -645,7 +924,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
               child: ContentWidth(
                 child: Column(
                   children: [
-                    // ── Borderless title ────────────────────────────────
+                    // â”€â”€ Borderless title â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                       child: TextField(
@@ -679,7 +958,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                       ),
                     ),
 
-                    // ── Tags ────────────────────────────────────────────
+                    // â”€â”€ Tags â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
                       child: Wrap(
@@ -706,7 +985,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                       ),
                     ),
 
-                    // ── Lines ───────────────────────────────────────────
+                    // â”€â”€ Lines â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                     Expanded(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
@@ -733,7 +1012,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
               ),
             ),
 
-            // ── Sticky total bar ─────────────────────────────────────────
+            // â”€â”€ Sticky total bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             _TotalBar(
               total: _total,
               lineCount: lineCount,
@@ -836,6 +1115,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
         ),
       ),
       actions: [
+        _MicButton(
+          isListening: _isListening,
+          isInitializing: _speechInitializing,
+          onPressed: _toggleDictation,
+        ),
         PressableScale(
           child: PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert_rounded),
@@ -987,7 +1271,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                   height: 1.45,
                 ),
                 decoration: InputDecoration(
-                  hintText: i == 0 ? 'coffee 150…' : '',
+                  hintText: i == 0 ? 'coffee 150â€¦' : '',
                   isDense: true,
                   hintStyle: AppTypeScale.body(
                     context: context,
@@ -1027,7 +1311,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
   }
 }
 
-// ── Emoji slot with a pop when the match changes ─────────────────────────────
+// â”€â”€ Emoji slot with a pop when the match changes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class _EmojiPop extends StatelessWidget {
   const _EmojiPop({required this.emoji});
 
@@ -1057,7 +1341,7 @@ class _EmojiPop extends StatelessWidget {
   }
 }
 
-// ── Tag chip ─────────────────────────────────────────────────────────────────
+// â”€â”€ Tag chip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class _TagChip extends StatelessWidget {
   const _TagChip({required this.tag, required this.onRemove});
 
@@ -1105,7 +1389,7 @@ class _TagChip extends StatelessWidget {
   }
 }
 
-// ── Sticky total bar ─────────────────────────────────────────────────────────
+// â”€â”€ Sticky total bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class _TotalBar extends StatelessWidget {
   const _TotalBar({
     required this.total,
@@ -1254,3 +1538,99 @@ class _AnimatedTotal extends StatelessWidget {
     );
   }
 }
+
+class _MicButton extends StatefulWidget {
+  const _MicButton({
+    required this.isListening,
+    required this.isInitializing,
+    required this.onPressed,
+  });
+
+  final bool isListening;
+  final bool isInitializing;
+  final VoidCallback onPressed;
+
+  @override
+  State<_MicButton> createState() => _MicButtonState();
+}
+
+class _MicButtonState extends State<_MicButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MicButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isListening != widget.isListening) {
+      _syncAnimation();
+    }
+  }
+
+  void _syncAnimation() {
+    if (widget.isListening) {
+      _pulse.repeat(reverse: true);
+    } else {
+      _pulse.stop();
+      _pulse.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+    final listening = widget.isListening;
+    final icon = listening ? Icons.mic_rounded : Icons.mic_none_rounded;
+    final tooltip = listening ? 'Stop voice input' : 'Dictate note';
+
+    final button = IconButton(
+      tooltip: tooltip,
+      onPressed: widget.isInitializing ? null : widget.onPressed,
+      icon: Icon(
+        icon,
+        color: listening ? t.accent : null,
+      ),
+    );
+
+    if (!listening || reduceMotion) {
+      return PressableScale(child: button);
+    }
+
+    return PressableScale(
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, child) {
+          final scale = 1.0 + (_pulse.value * 0.16);
+          return Transform.scale(
+            scale: scale,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: t.accent.withValues(alpha: 0.10 + (_pulse.value * 0.12)),
+              ),
+              child: child,
+            ),
+          );
+        },
+        child: button,
+      ),
+    );
+  }
+}
+

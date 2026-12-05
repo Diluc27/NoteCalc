@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>NoteCalc uses Face ID to unlock private notes that you have locked.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>NoteCalc uses the microphone to dictate note lines when you tap the mic button.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>NoteCalc uses speech recognition to turn your voice into note text on your device.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

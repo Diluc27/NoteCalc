@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Phase 10: biometric / device-credential authentication for private notes. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Phase 12b: microphone access for speech-to-text dictation in the editor. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="NoteCalc"
         android:name="${applicationName}"
@@ -43,6 +45,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Phase 12b: speech_to_text uses the platform recognition service. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>
