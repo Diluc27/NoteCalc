@@ -156,7 +156,17 @@ class _EmojiDictionaryScreenState extends ConsumerState<EmojiDictionaryScreen> {
                               custom[i].emoji,
                               style: const TextStyle(fontSize: 20),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Delete ${custom[i].keyword}',
+                              onPressed: () =>
+                                  _deleteCustom(context, custom[i]),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 19,
+                                color: t.negative,
+                              ),
+                            ),
                           ],
                         ),
                         onTap: () => _editCustom(context, custom[i]),
@@ -250,6 +260,25 @@ class _EmojiDictionaryScreenState extends ConsumerState<EmojiDictionaryScreen> {
     );
     if (draft == null || !mounted) return;
     await _saveCustom(draft: draft, editingId: entry.id);
+  }
+
+  Future<void> _deleteCustom(
+    BuildContext context,
+    CustomEmojiData entry,
+  ) async {
+    final confirmed = await AppDialog.confirm(
+      context,
+      title: 'Delete custom entry?',
+      message:
+          '"${entry.keyword}" will fall back to its built-in emoji, if it has one.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed) return;
+    await ref.read(emojiRepositoryProvider).deleteCustomEmoji(entry.id);
+    if (context.mounted) {
+      AppSnackBar.show(context, message: 'Custom entry deleted');
+    }
   }
 
   Future<void> _saveCustom({

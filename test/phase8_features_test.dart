@@ -7,8 +7,10 @@ import 'package:notecalc/core/parsing/note_parser.dart';
 import 'package:notecalc/core/theme/app_theme.dart';
 import 'package:notecalc/data/db/app_database.dart';
 import 'package:notecalc/data/providers/data_providers.dart';
+import 'package:notecalc/data/repositories/emoji_repository.dart';
 import 'package:notecalc/data/repositories/notes_repository.dart';
 import 'package:notecalc/data/repositories/tags_repository.dart';
+import 'package:notecalc/features/emoji/presentation/emoji_dictionary_screen.dart';
 import 'package:notecalc/features/notes/presentation/notes_list_screen.dart';
 
 import 'helpers/test_db.dart';
@@ -115,6 +117,43 @@ void main() {
     test('built-in emoji still used when no custom override', () {
       final parsed = parseLine('coffee 150', customEmoji: {'tea': '🫖'});
       expect(parsed.emoji, '☕');
+    });
+
+    testWidgets('custom entry can be deleted and falls back to built-in',
+        (tester) async {
+      try {
+        final emojiRepo = EmojiRepository(db);
+        await emojiRepo.addCustomEmoji('coffee', '🫖');
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [appDatabaseProvider.overrideWithValue(db)],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const EmojiDictionaryScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Delete coffee'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+
+        expect(await emojiRepo.getCustomEmoji(), isEmpty);
+        expect(
+          parseLine(
+            'coffee 150',
+            customEmoji: await emojiRepo.getCustomEmojiMap(),
+          ).emoji,
+          '☕',
+        );
+        expect(find.byTooltip('Delete coffee'), findsNothing);
+      } finally {
+        dbClosed = true;
+        await disposeWidgetTreeAndDb(tester, db);
+      }
     });
   });
 
