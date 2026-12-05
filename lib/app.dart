@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'core/animations/motion.dart';
 import 'core/animations/page_transitions.dart';
 import 'core/theme/app_theme.dart';
+import 'features/backup/presentation/backup_screen.dart';
 import 'features/emoji/presentation/emoji_dictionary_screen.dart';
 import 'features/folders/presentation/folders_screen.dart';
 import 'features/notes/presentation/note_editor_screen.dart';
@@ -93,6 +94,15 @@ final _router = GoRouter(
       pageBuilder: (context, state) => sharedAxisPage(
         pageKey: state.pageKey,
         child: const EmojiDictionaryScreen(),
+      ),
+    ),
+
+    // Full JSON backup and restore.
+    GoRoute(
+      path: '/backup',
+      pageBuilder: (context, state) => sharedAxisPage(
+        pageKey: state.pageKey,
+        child: const BackupScreen(),
       ),
     ),
   ],

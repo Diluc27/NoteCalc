@@ -330,8 +330,9 @@ class SettingsScreen extends ConsumerWidget {
                   AppListTile(
                     icon: Icons.backup_outlined,
                     title: 'Backup & restore',
-                    subtitle: 'Coming soon',
-                    enabled: false,
+                    subtitle: 'Export or import all data as JSON',
+                    showChevron: true,
+                    onTap: () => context.push('/backup'),
                   ),
                   Divider(height: 1, color: t.outline),
                   AppListTile(

@@ -19,8 +19,11 @@ import '../../../core/widgets/emoji_picker_sheet.dart';
 import '../../../core/widgets/pressable_scale.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/providers/data_providers.dart';
+import '../../export/domain/export_document.dart';
+import '../../export/presentation/note_export_sheet.dart';
 import '../../folders/presentation/widgets/folder_widgets.dart';
 import '../../folders/providers/folders_providers.dart';
+import '../../settings/providers/settings_providers.dart';
 import '../providers/notes_providers.dart';
 import 'widgets/tag_picker_sheet.dart';
 
@@ -253,6 +256,22 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (!mounted) return;
     setState(() => _note = _note?.copyWith(folderId: Value(choice.id)));
     AppSnackBar.show(context, message: 'Note moved');
+  }
+
+  Future<void> _exportNote() async {
+    await _saveNow();
+    final note =
+        await ref.read(notesRepositoryProvider).getNoteById(widget.noteId);
+    if (note == null || !mounted) return;
+
+    final customEmoji =
+        ref.read(customEmojiMapProvider).value ?? const <String, String>{};
+    await showNoteExportSheet(
+      context,
+      document: buildExportDocument(note, customEmoji: customEmoji),
+      currencySymbol: ref.read(currencySymbolProvider),
+      numberGrouping: ref.read(numberGroupingProvider),
+    );
   }
 
   Future<void> _deleteNote() async {
@@ -517,6 +536,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   await _duplicateNote();
                 case 'move':
                   await _moveNote();
+                case 'export':
+                  await _exportNote();
                 case 'delete':
                   await _deleteNote();
               }
@@ -551,8 +572,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 ctx,
                 value: 'export',
                 icon: Icons.ios_share_rounded,
-                label: 'Export (coming soon)',
-                enabled: false,
+                label: 'Export',
               ),
               const PopupMenuDivider(),
               _menuItem(

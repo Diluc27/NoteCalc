@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/backup/data/backup_service.dart';
 import '../db/app_database.dart';
 import '../repositories/emoji_repository.dart';
 import '../repositories/folders_repository.dart';
@@ -27,6 +28,11 @@ final tagsRepositoryProvider = Provider<TagsRepository>(
 
 final emojiRepositoryProvider = Provider<EmojiRepository>(
   (ref) => EmojiRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// Full-database backup/restore shared by Settings > Data.
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(ref.watch(appDatabaseProvider)),
 );
 
 /// Custom keyword → emoji overrides, kept live for the editor previews and
