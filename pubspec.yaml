@@ -40,7 +40,6 @@ dependencies:
   flutter_riverpod: ^3.4.3
   riverpod_annotation: ^4.0.7
   go_router: ^18.0.1
-  google_fonts: ^8.2.1
   path_provider: ^2.1.6
   path: ^1.9.1
   drift: ^2.35.0
@@ -48,6 +47,15 @@ dependencies:
   animations: ^3.0.0
   intl: ^0.20.3
   package_info_plus: ^10.2.2
+  # Phase 9: share exports (text, PDF, PNG, JSON backup) through the platform
+  # share sheet.
+  share_plus: ^13.3.1
+  # Phase 9: generate PDF exports with embedded fonts.
+  pdf: ^3.13.1
+  # Phase 9: let the user pick a JSON backup file to restore.
+  file_selector: ^1.1.0
+  # Phase 10: biometric / device-credential authentication for private notes.
+  local_auth: ^3.0.2
 
 dev_dependencies:
   flutter_test:
@@ -107,3 +115,21 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+  # Phase 9: monochrome emoji font for PDF export. The pdf package cannot
+  # render colour emoji; Noto Emoji provides scalable one-colour glyphs.
+  assets:
+    - assets/fonts/NotoEmoji-Regular.ttf
+
+  # Bundled UI font (Phase 6 redesign): Inter ships as assets so the app loads
+  # fully offline with no Google Fonts network requests. Regular, Medium and
+  # SemiBold cover the type scale; heavier weights are synthesized.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600

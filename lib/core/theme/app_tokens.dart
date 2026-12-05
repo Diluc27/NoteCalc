@@ -8,7 +8,7 @@ abstract final class AppTokens {
   static const lightSurface = Color(0xFFFFFFFF);
   static const lightSurface2 = Color(0xFFE8E9E1);
   static const lightText = Color(0xFF23241F);
-  static const lightText2 = Color(0xFF6E7066);
+  static const lightText2 = Color(0xFF5F6157);
   static const lightAccent = Color(0xFF2E5C51);
   static const lightAccent2 = Color(0xFFDCE8E2);
   static const lightAccentContrast = Color(0xFFFFFFFF);
@@ -35,7 +35,18 @@ abstract final class AppTokens {
   static const blackBg = Color(0xFF000000);
   static const blackSurface = Color(0xFF0B0B0B);
   static const blackSurface2 = Color(0xFF151515);
-  static const blackBorder = Color(0xFF262626);
+  static const blackBorder = Color(0xFF1C1C1C);
+
+  /// User-selectable folder colours. Kept in the token file so the folder
+  /// editor never hard-codes a colour; the first entry is the default accent.
+  static const folderPalette = <Color>[
+    lightAccent,
+    Color(0xFFC08A3E),
+    Color(0xFF3E7CC0),
+    Color(0xFF4E9163),
+    Color(0xFF7B5EA7),
+    Color(0xFFB55E7A),
+  ];
 
   // ── Shape ──────────────────────────────────────────────────────────────────
   static const radiusCard = 18.0;

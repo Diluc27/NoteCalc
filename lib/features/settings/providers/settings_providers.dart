@@ -185,3 +185,22 @@ class ReduceMotionOverrideNotifier extends Notifier<bool> {
 final reduceMotionOverrideProvider =
     NotifierProvider<ReduceMotionOverrideNotifier, bool>(
         ReduceMotionOverrideNotifier.new);
+
+class AutoLockDelayNotifier extends Notifier<AutoLockDelay> {
+  AutoLockDelayNotifier([this._initial = AutoLockDelay.thirtySeconds]);
+  final AutoLockDelay _initial;
+
+  @override
+  AutoLockDelay build() => _initial;
+
+  Future<void> set(AutoLockDelay value) async {
+    state = value;
+    await ref.read(settingsRepositoryProvider).setAutoLockDelay(value);
+  }
+
+  Future<void> setAutoLockDelay(AutoLockDelay value) => set(value);
+}
+
+final autoLockDelayProvider =
+    NotifierProvider<AutoLockDelayNotifier, AutoLockDelay>(
+        AutoLockDelayNotifier.new);

@@ -6,6 +6,8 @@ part of 'notes_dao.dart';
 mixin _$NotesDaoMixin on DatabaseAccessor<AppDatabase> {
   $FoldersTable get folders => attachedDatabase.folders;
   $NotesTable get notes => attachedDatabase.notes;
+  $TagsTable get tags => attachedDatabase.tags;
+  $NoteTagsTable get noteTags => attachedDatabase.noteTags;
   NotesDaoManager get managers => NotesDaoManager(this);
 }
 
@@ -16,4 +18,8 @@ class NotesDaoManager {
       $$FoldersTableTableManager(_db.attachedDatabase, _db.folders);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db.attachedDatabase, _db.notes);
+  $$TagsTableTableManager get tags =>
+      $$TagsTableTableManager(_db.attachedDatabase, _db.tags);
+  $$NoteTagsTableTableManager get noteTags =>
+      $$NoteTagsTableTableManager(_db.attachedDatabase, _db.noteTags);
 }

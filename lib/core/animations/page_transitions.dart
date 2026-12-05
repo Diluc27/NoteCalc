@@ -2,8 +2,16 @@ import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-/// Builds a [CustomTransitionPage] with a horizontal [SharedAxisTransition].
-/// Use this for forward/back navigation (push-style routes: notes list → editor).
+import 'motion.dart';
+
+/// Shared route-transition builders.
+///
+/// All durations come from [AppMotion] and every builder falls back to a
+/// fade-only transition when reduce-motion is requested, so page changes never
+/// slide or scale for users who asked for calmer motion.
+
+/// Horizontal shared-axis transition for forward/back navigation
+/// (notes list → editor, list → settings/folders).
 CustomTransitionPage<T> sharedAxisPage<T>({
   required LocalKey pageKey,
   required Widget child,
@@ -11,9 +19,12 @@ CustomTransitionPage<T> sharedAxisPage<T>({
   return CustomTransitionPage<T>(
     key: pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 380),
-    reverseTransitionDuration: const Duration(milliseconds: 320),
+    transitionDuration: AppMotion.slow,
+    reverseTransitionDuration: _reverseDuration,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (AppMotion.prefersReducedMotion(context)) {
+        return FadeTransition(opacity: animation, child: child);
+      }
       return SharedAxisTransition(
         animation: animation,
         secondaryAnimation: secondaryAnimation,
@@ -25,8 +36,8 @@ CustomTransitionPage<T> sharedAxisPage<T>({
   );
 }
 
-/// Builds a [CustomTransitionPage] with a vertical [SharedAxisTransition].
-/// Use this for routes that feel "up from below" (editor → note, or FAB-created items).
+/// Vertical shared-axis transition for routes that feel "up from below"
+/// (search, modal-style screens).
 CustomTransitionPage<T> sharedAxisVerticalPage<T>({
   required LocalKey pageKey,
   required Widget child,
@@ -34,9 +45,12 @@ CustomTransitionPage<T> sharedAxisVerticalPage<T>({
   return CustomTransitionPage<T>(
     key: pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 380),
-    reverseTransitionDuration: const Duration(milliseconds: 320),
+    transitionDuration: AppMotion.base,
+    reverseTransitionDuration: _reverseDuration,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (AppMotion.prefersReducedMotion(context)) {
+        return FadeTransition(opacity: animation, child: child);
+      }
       return SharedAxisTransition(
         animation: animation,
         secondaryAnimation: secondaryAnimation,
@@ -48,8 +62,7 @@ CustomTransitionPage<T> sharedAxisVerticalPage<T>({
   );
 }
 
-/// Builds a [CustomTransitionPage] with a [FadeThroughTransition].
-/// Use for modal-style screens (search, settings, folders).
+/// Fade-through transition (splash → home, first-frame hand-off).
 CustomTransitionPage<T> fadeThroughPage<T>({
   required LocalKey pageKey,
   required Widget child,
@@ -57,9 +70,12 @@ CustomTransitionPage<T> fadeThroughPage<T>({
   return CustomTransitionPage<T>(
     key: pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 340),
-    reverseTransitionDuration: const Duration(milliseconds: 280),
+    transitionDuration: AppMotion.slow,
+    reverseTransitionDuration: _reverseDuration,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (AppMotion.prefersReducedMotion(context)) {
+        return FadeTransition(opacity: animation, child: child);
+      }
       return FadeThroughTransition(
         animation: animation,
         secondaryAnimation: secondaryAnimation,
@@ -70,20 +86,25 @@ CustomTransitionPage<T> fadeThroughPage<T>({
   );
 }
 
-// ── Staggered list item ───────────────────────────────────────────────────────
+const Duration _reverseDuration = Duration(milliseconds: 320);
 
-/// Wraps a [child] in a staggered fade + slide-up animation.
-/// The delay is based on [index] so cards cascade in.
-/// Capped at index 7 so the bottom of a long list doesn't wait too long.
+/// Wraps [child] in a staggered fade + slide-up animation.
+///
+/// The delay is based on [index] so rows cascade in, capped at index 7 so the
+/// bottom of a long list never waits. Reduce-motion shows the row instantly.
 class StaggeredListItem extends StatefulWidget {
   const StaggeredListItem({
     super.key,
     required this.index,
     required this.child,
+    this.slideIn = true,
   });
 
   final int index;
   final Widget child;
+
+  /// Set false for a pure fade (used when the list already animates height).
+  final bool slideIn;
 
   @override
   State<StaggeredListItem> createState() => _StaggeredListItemState();
@@ -94,23 +115,29 @@ class _StaggeredListItemState extends State<StaggeredListItem>
   late final AnimationController _ctrl;
   late final Animation<double> _opacity;
   late final Animation<Offset> _slide;
+  bool _started = false;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
-
-    _opacity = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+    _ctrl = AnimationController(vsync: this, duration: AppMotion.slow);
+    _opacity = CurvedAnimation(parent: _ctrl, curve: AppMotion.easeOutCubic);
     _slide = Tween<Offset>(
-      begin: const Offset(0, 0.12),
+      begin: Offset(0, widget.slideIn ? 0.08 : 0),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+    ).animate(CurvedAnimation(parent: _ctrl, curve: AppMotion.easeOutCubic));
 
-    final delay =
-        Duration(milliseconds: widget.index.clamp(0, 7) * 48);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  void _start() {
+    if (!mounted || _started) return;
+    _started = true;
+    if (AppMotion.prefersReducedMotion(context)) {
+      _ctrl.value = 1;
+      return;
+    }
+    final delay = AppMotion.stagger * widget.index.clamp(0, 7);
     Future.delayed(delay, () {
       if (mounted) _ctrl.forward();
     });
@@ -126,10 +153,7 @@ class _StaggeredListItemState extends State<StaggeredListItem>
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: widget.child,
-      ),
+      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }

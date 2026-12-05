@@ -13,6 +13,8 @@ void main() {
         overrides: [
           activeNotesProvider.overrideWith((ref) => Stream.value(const [])),
           foldersListProvider.overrideWith((ref) => Stream.value(const [])),
+          allTagsProvider.overrideWith((ref) => Stream.value(const [])),
+          noteTagMapProvider.overrideWith((ref) => Stream.value(const {})),
         ],
         child: const NoteCalcApp(),
       ),

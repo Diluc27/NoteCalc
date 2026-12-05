@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_tokens.dart';
-import '../../core/theme/notecalc_colors.dart';
+import '../../core/animations/motion.dart';
+import '../../core/theme/tokens/app_design_tokens.dart';
 
-/// App opening animation — fades + scales in the NoteCalc wordmark,
-/// then automatically navigates to the home route after [_totalDuration].
+/// App opening animation — fades + scales in the NoteCalc wordmark, then
+/// automatically navigates to the home route after the hand-off delay.
+///
+/// The logo itself animates for [AppMotion.slow]; the splash then holds for a
+/// short beat before the list fades through. Under reduce-motion the logo is
+/// shown instantly (no scale) and the hand-off happens sooner.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.onDone});
 
@@ -17,58 +23,77 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  static const _animDuration = Duration(milliseconds: 900);
-  static const _totalDuration = Duration(milliseconds: 1700);
-
   late final AnimationController _controller;
   late final Animation<double> _fade;
-  late final Animation<double> _scale;
+  Animation<double>? _scaleOverride;
   late final Animation<double> _dotFade;
+  Timer? _handoffTimer;
+  bool _started = false;
 
   @override
   void initState() {
     super.initState();
 
-    _controller = AnimationController(vsync: this, duration: _animDuration);
+    _controller = AnimationController(vsync: this, duration: AppMotion.slow);
 
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-
-    _scale = Tween<double>(begin: 0.82, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-    );
+    _fade = CurvedAnimation(parent: _controller, curve: AppMotion.easeOutCubic);
 
     _dotFade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.5, 1.0, curve: Curves.easeIn),
+      curve: const Interval(0.35, 1.0, curve: Curves.easeIn),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+    if (reduceMotion) {
+      // Instant: no scale, no fade ramp — the wordmark is simply there.
+      _scaleOverride = const AlwaysStoppedAnimation(1);
+      _controller.duration = Duration.zero;
+    }
 
     _controller.forward();
 
-    Future.delayed(_totalDuration, () {
+    final hold = reduceMotion
+        ? AppMotion.fast
+        : const Duration(milliseconds: 900);
+    _handoffTimer = Timer(hold, () {
       if (mounted) widget.onDone();
     });
   }
 
+  Animation<double> _scale() =>
+      _scaleOverride ??
+      Tween<double>(begin: 0.86, end: 1.0).animate(
+        CurvedAnimation(parent: _controller, curve: AppMotion.easeOutCubic),
+      );
+
   @override
   void dispose() {
+    _handoffTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final nc = context.nc;
-    final isDark =
-        Theme.of(context).brightness == Brightness.dark;
+    final t = context.tokens;
 
     return Scaffold(
-      backgroundColor: isDark ? AppTokens.darkBg : AppTokens.lightBg,
+      // Matches the native launch background in android/res/values(-night)
+      // and the iOS LaunchScreen colour asset, so there is no flash at
+      // hand-off.
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Center(
         child: FadeTransition(
           opacity: _fade,
           child: ScaleTransition(
-            scale: _scale,
+            scale: _scale(),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -77,11 +102,11 @@ class _SplashScreenState extends State<SplashScreen>
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: cs.primary,
-                    borderRadius: BorderRadius.circular(20),
+                    color: t.accent,
+                    borderRadius: BorderRadius.circular(t.radius20),
                     boxShadow: [
                       BoxShadow(
-                        color: cs.primary.withValues(alpha: 0.30),
+                        color: t.accent.withValues(alpha: 0.30),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -90,11 +115,11 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Center(
                     child: Text(
                       'N',
-                      style: TextStyle(
-                        fontFamily: 'SpaceGrotesk',
+                      style: AppTypeScale.display(
+                        context: context,
                         fontSize: 38,
                         fontWeight: FontWeight.w700,
-                        color: cs.onPrimary,
+                        color: t.onAccent,
                         letterSpacing: -1,
                       ),
                     ),
@@ -106,11 +131,10 @@ class _SplashScreenState extends State<SplashScreen>
                 // ── Wordmark ─────────────────────────────────────────────
                 Text(
                   'NoteCalc',
-                  style: TextStyle(
-                    fontFamily: 'SpaceGrotesk',
+                  style: AppTypeScale.display(
+                    context: context,
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
-                    color: cs.onSurface,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -122,11 +146,10 @@ class _SplashScreenState extends State<SplashScreen>
                   opacity: _dotFade,
                   child: Text(
                     'Notes that do the math',
-                    style: TextStyle(
-                      fontFamily: 'IBMPlexSans',
+                    style: AppTypeScale.body(
+                      context: context,
                       fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      color: nc.text2,
+                      color: t.textSecondary,
                     ),
                   ),
                 ),

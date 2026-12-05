@@ -1,16 +1,34 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../core/animations/motion.dart';
+import '../../../core/parsing/line_emoji.dart';
 import '../../../core/parsing/note_parser.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/notecalc_colors.dart';
+import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/amount_text.dart';
+import '../../../core/widgets/app_chip.dart';
+import '../../../core/widgets/app_snack_bar.dart';
+import '../../../core/widgets/content_width.dart';
+import '../../../core/widgets/emoji_badge.dart';
+import '../../../core/widgets/emoji_picker_sheet.dart';
+import '../../../core/widgets/pressable_scale.dart';
+import '../../../data/db/app_database.dart';
 import '../../../data/providers/data_providers.dart';
+import '../../export/domain/export_document.dart';
+import '../../export/presentation/note_export_sheet.dart';
+import '../../folders/presentation/widgets/folder_widgets.dart';
+import '../../folders/providers/folders_providers.dart';
+import '../../lock/presentation/lock_support.dart';
+import '../../lock/services/lock_auth_service.dart';
+import '../../lock/services/lock_platform_service.dart';
+import '../../settings/providers/settings_providers.dart';
+import '../providers/notes_providers.dart';
+import 'widgets/tag_picker_sheet.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({super.key, required this.noteId});
@@ -20,14 +38,24 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
   ConsumerState<NoteEditorScreen> createState() => _NoteEditorScreenState();
 }
 
-class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
+class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
+    with WidgetsBindingObserver {
   // ── State ────────────────────────────────────────────────────────────────
   late final TextEditingController _titleController;
   final List<TextEditingController> _lineControllers = [];
   final List<FocusNode> _lineFocusNodes = [];
   List<String> _lines = [''];
+  Note? _note;
   double _total = 0.0;
   bool _loaded = false;
+
+  /// True while a locked note is open but has not been authenticated yet.
+  bool _locked = false;
+  bool _authenticating = false;
+  bool _lockAuthenticated = false;
+  bool _secureWindowApplied = false;
+  DateTime? _backgroundedAt;
+  late final LockPlatformService _lockPlatform;
 
   Timer? _saveTimer;
   Timer? _totalTimer;
@@ -36,6 +64,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _lockPlatform = ref.read(lockPlatformServiceProvider);
+    WidgetsBinding.instance.addObserver(this);
     _titleController = TextEditingController();
     _addLineController('');
     _loadNote();
@@ -46,6 +76,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         await ref.read(notesRepositoryProvider).getNoteById(widget.noteId);
     if (note == null || !mounted) return;
 
+    if (note.isLocked) {
+      setState(() {
+        _note = note;
+        _locked = true;
+        _loaded = true;
+      });
+      _applySecureWindow(true);
+      final unlocked = await _authenticateForUnlock();
+      if (!mounted || !unlocked) return;
+      await _applyNote(note);
+      return;
+    }
+
+    await _applyNote(note);
+  }
+
+  Future<void> _applyNote(Note note) async {
     final rawLines =
         note.content.isEmpty ? [''] : note.content.split('\n');
 
@@ -55,10 +102,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _addLineController(line);
     }
 
+    if (!mounted) return;
     setState(() {
       _titleController.text = note.title;
       _lines = List<String>.from(rawLines);
+      _note = note;
       _loaded = true;
+      _locked = false;
+      _lockAuthenticated = note.isLocked;
     });
 
     _recomputeTotal();
@@ -69,6 +120,92 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         if (mounted) FocusScope.of(context).requestFocus(FocusNode());
       });
     }
+  }
+
+  Future<bool> _authenticateForUnlock() async {
+    final result = await _authenticate('Unlock this private note');
+    if (!mounted) return false;
+    if (result == LockAuthResult.success) {
+      setState(() => _lockAuthenticated = true);
+      return true;
+    }
+    if (result == LockAuthResult.unavailable) {
+      await showNoSecureLockScreenDialog(context, ref);
+    }
+    return false;
+  }
+
+  Future<LockAuthResult> _authenticate(String reason) async {
+    if (_authenticating) return LockAuthResult.failed;
+    _authenticating = true;
+    try {
+      return await ref.read(lockAuthServiceProvider).authenticate(reason);
+    } finally {
+      _authenticating = false;
+    }
+  }
+
+  /// Authenticates for an action that exposes locked content (export, share,
+  /// duplicate or changing the lock itself).
+  Future<bool> _requireAuthentication(String action) async {
+    final result = await _authenticate('Authenticate to $action this note');
+    if (!mounted) return false;
+    switch (result) {
+      case LockAuthResult.success:
+        return true;
+      case LockAuthResult.unavailable:
+        await showNoSecureLockScreenDialog(context, ref);
+        return false;
+      case LockAuthResult.cancelled:
+        return false;
+      case LockAuthResult.failed:
+      case LockAuthResult.error:
+        AppSnackBar.show(
+          context,
+          message: 'Authentication required to $action this note',
+          icon: Icons.lock_outline_rounded,
+        );
+        return false;
+    }
+  }
+
+  void _applySecureWindow(bool secure) {
+    if (_secureWindowApplied == secure) return;
+    _secureWindowApplied = secure;
+    unawaited(_lockPlatform.setSecure(secure));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Ignore the lifecycle churn caused by the system authentication prompt.
+    if (_authenticating || !(_note?.isLocked ?? false)) return;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _backgroundedAt ??= DateTime.now();
+      if (ref.read(autoLockDelayProvider) == AutoLockDelay.immediately) {
+        _relockAndClose();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      final since = _backgroundedAt;
+      _backgroundedAt = null;
+      if (since == null) return;
+      final delay = ref.read(autoLockDelayProvider);
+      if (delay == AutoLockDelay.immediately) {
+        _relockAndClose();
+      } else if (DateTime.now().difference(since) >= delay.duration) {
+        _relockAndClose();
+      }
+    }
+  }
+
+  void _relockAndClose() {
+    if (!mounted || !_lockAuthenticated) return;
+    setState(() {
+      _lockAuthenticated = false;
+      _locked = true;
+    });
+    _close();
   }
 
   void _addLineController(String text) {
@@ -89,6 +226,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_secureWindowApplied) {
+      unawaited(_lockPlatform.setSecure(false));
+    }
     _saveTimer?.cancel();
     _totalTimer?.cancel();
     _titleController.dispose();
@@ -170,7 +311,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   void _recomputeTotal() {
     if (!mounted) return;
-    final parsed = parseNote(_lines.join('\n'));
+    final customEmoji =
+        ref.read(customEmojiMapProvider).value ?? const <String, String>{};
+    final parsed = parseNote(_lines.join('\n'), customEmoji: customEmoji);
     setState(() => _total = parsed.total);
   }
 
@@ -188,40 +331,222 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         );
   }
 
-  // ── Delete ────────────────────────────────────────────────────────────────
-  Future<void> _deleteNote() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete note?'),
-        content: const Text('This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Delete',
-              style: TextStyle(color: context.nc.danger),
-            ),
-          ),
-        ],
-      ),
+  // ── Menu actions ──────────────────────────────────────────────────────────
+
+  Future<void> _saveNow() async {
+    _saveTimer?.cancel();
+    await _save();
+  }
+
+  Future<void> _togglePin() async {
+    await _saveNow();
+    final pinned = !(_note?.isPinned ?? false);
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.updateNote(id: widget.noteId, isPinned: pinned);
+    if (!mounted) return;
+    setState(() => _note = _note?.copyWith(isPinned: pinned));
+    AppSnackBar.show(
+      context,
+      message: pinned ? 'Note pinned' : 'Note unpinned',
+      icon: Icons.push_pin_rounded,
     );
-    if (confirmed == true && mounted) {
-      _saveTimer?.cancel();
-      await ref.read(notesRepositoryProvider).deleteNote(widget.noteId);
-      if (mounted) context.pop();
+  }
+
+  Future<void> _duplicateNote() async {
+    await _saveNow();
+    if ((_note?.isLocked ?? false) &&
+        !await _requireAuthentication('duplicate')) {
+      return;
     }
+    await ref.read(notesRepositoryProvider).duplicateNote(widget.noteId);
+    if (!mounted) return;
+    AppSnackBar.show(
+      context,
+      message: 'Note duplicated',
+      icon: Icons.copy_rounded,
+    );
+  }
+
+  Future<void> _moveNote() async {
+    await _saveNow();
+    if (!mounted) return;
+    final folders = ref.read(foldersListProvider).value ?? const <Folder>[];
+    final choice = await showFolderPicker(
+      context,
+      folders: folders,
+      selectedId: _note?.folderId,
+    );
+    if (choice == null || !mounted) return;
+    await ref.read(notesRepositoryProvider).updateNote(
+          id: widget.noteId,
+          folderId: Value<int?>(choice.id),
+        );
+    if (!mounted) return;
+    setState(() => _note = _note?.copyWith(folderId: Value(choice.id)));
+    AppSnackBar.show(context, message: 'Note moved');
+  }
+
+  Future<void> _exportNote() async {
+    await _saveNow();
+    if ((_note?.isLocked ?? false) &&
+        !await _requireAuthentication('export')) {
+      return;
+    }
+    final note =
+        await ref.read(notesRepositoryProvider).getNoteById(widget.noteId);
+    if (note == null || !mounted) return;
+
+    final customEmoji =
+        ref.read(customEmojiMapProvider).value ?? const <String, String>{};
+    await showNoteExportSheet(
+      context,
+      document: buildExportDocument(note, customEmoji: customEmoji),
+      currencySymbol: ref.read(currencySymbolProvider),
+      numberGrouping: ref.read(numberGroupingProvider),
+    );
+  }
+
+  Future<void> _toggleLock() async {
+    await _saveNow();
+    final note =
+        await ref.read(notesRepositoryProvider).getNoteById(widget.noteId);
+    if (note == null || !mounted) return;
+
+    final locking = !note.isLocked;
+    if (!await _requireAuthentication(locking ? 'lock' : 'unlock')) return;
+    if (!mounted) return;
+
+    await ref
+        .read(notesRepositoryProvider)
+        .updateNote(id: widget.noteId, isLocked: locking);
+    if (!mounted) return;
+
+    if (locking) {
+      _applySecureWindow(true);
+      setState(() {
+        _note = _note?.copyWith(isLocked: true);
+        _locked = true;
+        _lockAuthenticated = false;
+      });
+      AppSnackBar.show(
+        context,
+        message: 'Note locked',
+        icon: Icons.lock_rounded,
+      );
+      _close();
+      return;
+    }
+
+    _applySecureWindow(false);
+    setState(() {
+      _note = _note?.copyWith(isLocked: false);
+      _locked = false;
+    });
+    AppSnackBar.show(
+      context,
+      message: 'Note unlocked',
+      icon: Icons.lock_open_rounded,
+    );
+  }
+
+  Future<void> _deleteNote() async {
+    AppHaptics.medium(context);
+    await _saveNow();
+    final repo = ref.read(notesRepositoryProvider);
+    await repo.trashNote(widget.noteId);
+    if (!mounted) return;
+    // The app-level ScaffoldMessenger outlives this route, so the undo action
+    // is still available on the list after the editor closes.
+    AppSnackBar.show(
+      context,
+      message: 'Note moved to trash',
+      icon: Icons.delete_outline_rounded,
+      actionLabel: 'Undo',
+      onAction: () => repo.restoreNote(widget.noteId),
+    );
+    _close();
+  }
+
+  Future<void> _addTag() async {
+    final allTags = ref.read(allTagsProvider).value ?? const <Tag>[];
+    final current =
+        ref.read(noteTagsProvider(widget.noteId)).value ?? const <Tag>[];
+    final selection = await showTagPicker(
+      context,
+      tags: allTags,
+      selectedIds: current.map((tag) => tag.id).toList(),
+    );
+    if (selection == null || !mounted) return;
+
+    final tag = selection.tag ??
+        await ref
+            .read(tagsRepositoryProvider)
+            .findOrCreateTag(selection.newName ?? '');
+    if (!mounted) return;
+    final ids = {...current.map((t) => t.id), tag.id}.toList();
+    await ref.read(tagsRepositoryProvider).setTagsForNote(widget.noteId, ids);
+  }
+
+  Future<void> _removeTag(Tag tag) async {
+    final current =
+        ref.read(noteTagsProvider(widget.noteId)).value ?? const <Tag>[];
+    final ids = current
+        .where((existing) => existing.id != tag.id)
+        .map((existing) => existing.id)
+        .toList();
+    await ref.read(tagsRepositoryProvider).setTagsForNote(widget.noteId, ids);
+  }
+
+  // ── Copy total / line amount ──────────────────────────────────────────────
+  Future<void> _copyTotal() async {
+    AppHaptics.selection(context);
+    await Clipboard.setData(ClipboardData(text: formatAmount(_total)));
+    if (mounted) AppSnackBar.show(context, message: 'Total copied');
+  }
+
+  Future<void> _copyLineAmount(double amount) async {
+    AppHaptics.selection(context);
+    await Clipboard.setData(ClipboardData(text: formatAmount(amount)));
+    if (mounted) AppSnackBar.show(context, message: 'Amount copied');
+  }
+
+  Future<void> _chooseLineEmoji(int index) async {
+    final current = parseLine(
+      _lines[index],
+      customEmoji:
+          ref.read(customEmojiMapProvider).value ?? const <String, String>{},
+    ).emoji;
+    final picked = await showEmojiPicker(context, selected: current);
+    if (picked == null || !mounted) return;
+
+    final (_, rest) = splitLeadingEmoji(_lines[index]);
+    final next = rest.isEmpty ? picked : '$picked $rest';
+    _lineControllers[index].text = next;
+    _lineControllers[index].selection =
+        TextSelection.collapsed(offset: next.length);
+    setState(() => _lines[index] = next);
+    _scheduleTotal();
+    _scheduleSave();
+  }
+
+  /// Closes the editor whether it is a pushed route or an OpenContainer
+  /// (container transform) route.
+  void _close() {
+    Navigator.of(context).maybePop();
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
+    final tags =
+        ref.watch(noteTagsProvider(widget.noteId)).value ?? const <Tag>[];
+    final customEmoji =
+        ref.watch(customEmojiMapProvider).value ?? const <String, String>{};
+
+    if (_locked) {
+      return _buildLockedScaffold(context);
+    }
 
     if (!_loaded) {
       return Scaffold(
@@ -230,142 +555,380 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       );
     }
 
+    final lineCount = _lines.where((l) => l.trim().isNotEmpty).length;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+
     return Scaffold(
-      appBar: _buildAppBar(context, cs, nc),
-      body: Column(
-        children: [
-          // ── Title ────────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-            child: TextField(
-              controller: _titleController,
-              style: AppTextStyles.display(
-                context: context,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Untitled',
-                hintStyle: AppTextStyles.display(
-                  context: context,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: nc.text2,
+      // The keyboard inset is animated by hand below instead of being applied
+      // instantly by the Scaffold, so the sticky total bar glides up with the
+      // keyboard rather than jumping.
+      resizeToAvoidBottomInset: false,
+      appBar: _buildAppBar(context),
+      body: AnimatedPadding(
+        duration:
+            reduceMotion ? Duration.zero : AppMotion.base,
+        curve: AppMotion.easeOutCubic,
+        padding: EdgeInsets.only(bottom: keyboardInset),
+        child: Column(
+          children: [
+            Expanded(
+              child: ContentWidth(
+                child: Column(
+                  children: [
+                    // ── Borderless title ────────────────────────────────
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                      child: TextField(
+                        controller: _titleController,
+                        cursorColor: t.accent,
+                        style: AppTypeScale.display(
+                          context: context,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Untitled',
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 8),
+                          hintStyle: AppTypeScale.display(
+                            context: context,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: t.textSecondary.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (_) => _scheduleSave(),
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) {
+                          if (_lineFocusNodes.isNotEmpty) {
+                            _lineFocusNodes.first.requestFocus();
+                          }
+                        },
+                      ),
+                    ),
+
+                    // ── Tags ────────────────────────────────────────────
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final tag in tags)
+                            _TagChip(
+                              tag: tag,
+                              onRemove: () => _removeTag(tag),
+                            ),
+                          AppChip(
+                            label: tags.isEmpty ? 'Add tag' : 'Tag',
+                            leading: Icon(
+                              Icons.add_rounded,
+                              size: 14,
+                              color: t.textSecondary,
+                            ),
+                            onTap: _addTag,
+                            semanticLabel: 'Add tag',
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // ── Lines ───────────────────────────────────────────
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < _lines.length; i++)
+                              _buildLineRow(context, i, customEmoji),
+                            // Tap-to-add new line at the bottom
+                            GestureDetector(
+                              onTap: () =>
+                                  _insertLineAfter(_lines.length - 1, ''),
+                              behavior: HitTestBehavior.opaque,
+                              child: const SizedBox(
+                                height: 64,
+                                width: double.infinity,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => _scheduleSave(),
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) {
-                if (_lineFocusNodes.isNotEmpty) {
-                  _lineFocusNodes.first.requestFocus();
-                }
-              },
             ),
-          ),
 
-          // ── Lines ────────────────────────────────────────────────────────
-          Expanded(
-            child: SingleChildScrollView(
-              padding:
-                  const EdgeInsets.only(left: 18, right: 18, bottom: 120),
-              child: Column(
-                children: [
-                  for (int i = 0; i < _lines.length; i++)
-                    _buildLineRow(context, i, nc, cs),
-                  // Tap-to-add new line at the bottom
-                  GestureDetector(
-                    onTap: () => _insertLineAfter(_lines.length - 1, ''),
-                    behavior: HitTestBehavior.opaque,
-                    child: const SizedBox(height: 60, width: double.infinity),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-
-      // ── Sticky total bar ─────────────────────────────────────────────────
-      bottomNavigationBar: _TotalBar(total: _total),
-    );
-  }
-
-  AppBar _buildAppBar(
-      BuildContext context, ColorScheme cs, NoteCalcColors nc) {
-    return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded),
-        onPressed: () async {
-          _saveTimer?.cancel();
-          await _save();
-          if (mounted) {
-            // ignore: use_build_context_synchronously
-            context.pop();
-          }
-        },
-      ),
-      actions: [
-        PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert_rounded),
-          onSelected: (v) {
-            if (v == 'delete') _deleteNote();
-          },
-          itemBuilder: (ctx) => [
-            const PopupMenuItem(
-              value: 'delete',
-              child: Text('Delete note'),
+            // ── Sticky total bar ─────────────────────────────────────────
+            _TotalBar(
+              total: _total,
+              lineCount: lineCount,
+              onCopy: _copyTotal,
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLockedScaffold(BuildContext context) {
+    final t = context.tokens;
+    return Scaffold(
+      appBar: AppBar(
+        leading: PressableScale(
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+            onPressed: _close,
+          ),
+        ),
+      ),
+      body: ContentWidth(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: t.surfaceSunken,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: t.outline),
+                  ),
+                  child: Icon(
+                    Icons.lock_rounded,
+                    size: 28,
+                    color: t.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'This note is locked',
+                  textAlign: TextAlign.center,
+                  style: AppTypeScale.title(context: context, fontSize: 19),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Unlock with your device biometrics or PIN to view its '
+                  'contents.',
+                  textAlign: TextAlign.center,
+                  style: AppTypeScale.body(
+                    context: context,
+                    fontSize: 13.5,
+                    color: t.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                FilledButton.icon(
+                  onPressed: _retryUnlock,
+                  icon: const Icon(Icons.lock_open_rounded, size: 18),
+                  label: const Text('Unlock'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _retryUnlock() async {
+    final note = _note;
+    if (note == null || _authenticating) return;
+    final unlocked = await _authenticateForUnlock();
+    if (!mounted || !unlocked) return;
+    await _applyNote(note);
+  }
+
+  AppBar _buildAppBar(BuildContext context) {
+    final t = context.tokens;
+    final menuMotion = AppMotion.prefersReducedMotion(context)
+        ? AnimationStyle.noAnimation
+        : AnimationStyle(
+            duration: AppMotion.base,
+            reverseDuration: AppMotion.fast,
+            curve: AppMotion.easeOutCubic,
+            reverseCurve: AppMotion.easeOutCubic,
+          );
+
+    return AppBar(
+      leading: PressableScale(
+        child: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+          onPressed: () async {
+            _saveTimer?.cancel();
+            await _save();
+            if (mounted) _close();
+          },
+        ),
+      ),
+      actions: [
+        PressableScale(
+          child: PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert_rounded),
+            popUpAnimationStyle: menuMotion,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: t.outline),
+            ),
+            onSelected: (v) async {
+              switch (v) {
+                case 'pin':
+                  await _togglePin();
+                case 'duplicate':
+                  await _duplicateNote();
+                case 'move':
+                  await _moveNote();
+                case 'export':
+                  await _exportNote();
+                case 'lock':
+                  await _toggleLock();
+                case 'delete':
+                  await _deleteNote();
+              }
+            },
+            itemBuilder: (ctx) => [
+              _menuItem(
+                ctx,
+                value: 'pin',
+                icon: Icons.push_pin_outlined,
+                label: (_note?.isPinned ?? false) ? 'Unpin note' : 'Pin note',
+              ),
+              _menuItem(
+                ctx,
+                value: 'duplicate',
+                icon: Icons.copy_rounded,
+                label: 'Duplicate',
+              ),
+              _menuItem(
+                ctx,
+                value: 'move',
+                icon: Icons.drive_file_move_outline,
+                label: 'Move to folder',
+              ),
+              _menuItem(
+                ctx,
+                value: 'lock',
+                icon: (_note?.isLocked ?? false)
+                    ? Icons.lock_open_rounded
+                    : Icons.lock_outline_rounded,
+                label: (_note?.isLocked ?? false)
+                    ? 'Unlock note'
+                    : 'Lock note',
+              ),
+              _menuItem(
+                ctx,
+                value: 'export',
+                icon: Icons.ios_share_rounded,
+                label: 'Export',
+              ),
+              const PopupMenuDivider(),
+              _menuItem(
+                ctx,
+                value: 'delete',
+                icon: Icons.delete_outline_rounded,
+                label: 'Move to trash',
+                destructive: true,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 4),
       ],
     );
   }
 
-  Widget _buildLineRow(
-      BuildContext context, int i, NoteCalcColors nc, ColorScheme cs) {
-    final parsed = parseLine(_lines[i]);
-
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: nc.border, width: 1, style: BorderStyle.solid),
-        ),
-      ),
+  PopupMenuItem<String> _menuItem(
+    BuildContext context, {
+    required String value,
+    required IconData icon,
+    required String label,
+    bool enabled = true,
+    bool destructive = false,
+  }) {
+    final t = context.tokens;
+    final color = !enabled
+        ? t.textSecondary
+        : destructive
+            ? t.negative
+            : t.textPrimary;
+    return PopupMenuItem<String>(
+      value: value,
+      enabled: enabled,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Emoji column (fixed width)
-          SizedBox(
-            width: 32,
-            child: parsed.emoji != null
-                ? Text(
-                    parsed.emoji!,
-                    style: const TextStyle(fontSize: 17),
-                  )
-                : null,
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: AppTypeScale.body(
+              context: context,
+              fontSize: 14,
+              color: color,
+            ),
           ),
+        ],
+      ),
+    );
+  }
 
-          // Text input (expands)
-          Expanded(
-            child: Focus(
-              onKeyEvent: (node, event) =>
-                  _onLineKeyEvent(i, node, event),
+  Widget _buildLineRow(
+    BuildContext context,
+    int i,
+    Map<String, String> customEmoji,
+  ) {
+    final t = context.tokens;
+    final parsed = parseLine(_lines[i], customEmoji: customEmoji);
+
+    return GestureDetector(
+      onLongPress: parsed.amount == null
+          ? null
+          : () => _copyLineAmount(parsed.amount!),
+      behavior: HitTestBehavior.translucent,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: t.outline)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Fixed 36 px emoji slot keeps every line aligned. Tapping it
+            // stores an explicit emoji at the start of this line's text.
+            GestureDetector(
+              onTap: () => _chooseLineEmoji(i),
+              behavior: HitTestBehavior.opaque,
+              child: _EmojiPop(emoji: parsed.emoji),
+            ),
+
+            // Text input (expands)
+            Expanded(
+              child: Focus(
+              onKeyEvent: (node, event) => _onLineKeyEvent(i, node, event),
               child: TextField(
                 controller: _lineControllers[i],
                 focusNode: _lineFocusNodes[i],
-                style: AppTextStyles.body(
+                cursorColor: t.accent,
+                style: AppTypeScale.body(
                   context: context,
-                  fontSize: 15,
+                  fontSize: 15.5,
+                  height: 1.45,
                 ),
                 decoration: InputDecoration(
                   hintText: i == 0 ? 'coffee 150…' : '',
-                  hintStyle: AppTextStyles.body(
+                  isDense: true,
+                  hintStyle: AppTypeScale.body(
                     context: context,
-                    fontSize: 15,
-                    color: nc.text2,
+                    fontSize: 15.5,
+                    color: t.textSecondary.withValues(alpha: 0.65),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 textCapitalization: TextCapitalization.sentences,
                 keyboardType: TextInputType.multiline,
@@ -377,28 +940,98 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ),
           ),
 
-          // Amount column (fixed width, mono)
+          // Right-aligned amount column in tabular figures. Lines without a
+          // parseable amount stay quiet instead of showing a placeholder.
           SizedBox(
-            width: 80,
+            width: 96,
             child: parsed.hasAmount
-                ? Text(
-                    formatAmount(parsed.amount!),
+                ? AmountText(
+                    parsed.amount!,
                     textAlign: TextAlign.right,
-                    style: AppTextStyles.mono(
-                      context: context,
-                      fontSize: 14.5,
-                      color: parsed.amount! < 0 ? nc.danger : cs.primary,
-                    ),
+                    fontSize: 14.5,
+                    color: parsed.amount! < 0 ? t.negative : t.textPrimary,
                   )
-                : Text(
-                    '—',
-                    textAlign: TextAlign.right,
-                    style: AppTextStyles.mono(
-                      context: context,
-                      fontSize: 14,
-                      color: nc.text2,
-                    ),
-                  ),
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Emoji slot with a pop when the match changes ─────────────────────────────
+class _EmojiPop extends StatelessWidget {
+  const _EmojiPop({required this.emoji});
+
+  final String? emoji;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppMotion.resolve(context, AppMotion.fast);
+    return AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: AppMotion.gentleSpring,
+      switchOutCurve: AppMotion.easeOutCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.5, end: 1).animate(animation),
+          child: child,
+        ),
+      ),
+      child: EmojiBadge(
+        // Keying by the emoji restarts the pop whenever the match changes.
+        key: ValueKey<String?>(emoji),
+        emoji: emoji,
+        size: 36,
+      ),
+    );
+  }
+}
+
+// ── Tag chip ─────────────────────────────────────────────────────────────────
+class _TagChip extends StatelessWidget {
+  const _TagChip({required this.tag, required this.onRemove});
+
+  final Tag tag;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.only(left: 11, right: 5, top: 4, bottom: 4),
+      decoration: BoxDecoration(
+        color: t.surfaceSunken,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: t.outline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            tag.name,
+            style: AppTypeScale.label(
+              context: context,
+              fontSize: 12,
+              color: t.textSecondary,
+              letterSpacing: 0,
+            ),
+          ),
+          const SizedBox(width: 2),
+          InkWell(
+            onTap: onRemove,
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Icon(
+                Icons.close_rounded,
+                size: 13,
+                color: t.textSecondary,
+              ),
+            ),
           ),
         ],
       ),
@@ -408,57 +1041,143 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
 // ── Sticky total bar ─────────────────────────────────────────────────────────
 class _TotalBar extends StatelessWidget {
-  const _TotalBar({required this.total});
+  const _TotalBar({
+    required this.total,
+    required this.lineCount,
+    required this.onCopy,
+  });
+
   final double total;
+  final int lineCount;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
-    final nc = context.nc;
-    final cs = Theme.of(context).colorScheme;
+    final t = context.tokens;
+    final reduceMotion = AppMotion.prefersReducedMotion(context);
+    // Above ~150% text the right-hand stats and the total no longer fit side
+    // by side, so the line count moves next to the "Total" label instead.
+    final stackStats = MediaQuery.textScalerOf(context).scale(16) > 22;
 
-    return SafeArea(
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          border: Border.all(color: nc.border),
-          borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Text(
-              'Total',
-              style: AppTextStyles.display(
-                context: context,
-                fontSize: 13,
-                color: nc.text2,
-              ),
-            ),
-            const Spacer(),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Text(
-                formatAmount(total),
-                key: ValueKey(total),
-                style: AppTextStyles.mono(
-                  context: context,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: cs.primary,
+    final totalBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (stackStats)
+          Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [_label(context, t), _lineCount(context, t)],
+          )
+        else
+          _label(context, t),
+        const SizedBox(height: 2),
+        _AnimatedTotal(total: total, reduceMotion: reduceMotion),
+      ],
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surfaceRaised,
+        border: Border(top: BorderSide(color: t.outline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: ContentWidth(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+            child: Row(
+              children: [
+                Expanded(child: totalBlock),
+                if (!stackStats) ...[
+                  const SizedBox(width: 12),
+                  _lineCount(context, t),
+                ],
+                const SizedBox(width: 10),
+                PressableScale(
+                  child: IconButton(
+                    onPressed: onCopy,
+                    tooltip: 'Copy total',
+                    style: IconButton.styleFrom(
+                      backgroundColor: t.surfaceSunken,
+                      foregroundColor: t.accent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(t.radius10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _label(BuildContext context, AppDesignTokens t) => Text(
+        'Total',
+        style: AppTypeScale.label(
+          context: context,
+          fontSize: 11.5,
+          color: t.textSecondary,
+          letterSpacing: 0.8,
+        ),
+      );
+
+  Widget _lineCount(BuildContext context, AppDesignTokens t) => Text(
+        '$lineCount ${lineCount == 1 ? 'line' : 'lines'}',
+        style: AppTypeScale.body(
+          context: context,
+          fontSize: 12.5,
+          color: t.textSecondary,
+        ),
+      );
+}
+
+/// Counts the total up/down on every change and adds a small pulse.
+///
+/// [TweenAnimationBuilder] animates from the previously rendered value to the
+/// new one. The inner builder is re-keyed by the target so the pulse restarts
+/// once per change, not on every frame.
+class _AnimatedTotal extends StatelessWidget {
+  const _AnimatedTotal({required this.total, required this.reduceMotion});
+
+  final double total;
+  final bool reduceMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final duration = reduceMotion ? Duration.zero : AppMotion.base;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: total),
+      duration: duration,
+      curve: AppMotion.easeOutCubic,
+      builder: (context, value, _) {
+        return TweenAnimationBuilder<double>(
+          key: ValueKey(total),
+          tween: Tween<double>(begin: 1.035, end: 1),
+          duration: reduceMotion ? Duration.zero : AppMotion.fast,
+          curve: AppMotion.easeOutCubic,
+          builder: (context, scale, child) => Transform.scale(
+            scale: scale,
+            alignment: Alignment.centerLeft,
+            child: child,
+          ),
+          child: AmountText(
+            value,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: t.accent,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+      },
     );
   }
 }

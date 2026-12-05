@@ -2,11 +2,13 @@ import 'package:drift/drift.dart';
 
 import '../../models/settings_enums.dart';
 import '../app_database.dart';
+import '../tables/note_tags_table.dart';
 import '../tables/notes_table.dart';
+import '../tables/tags_table.dart';
 
 part 'notes_dao.g.dart';
 
-@DriftAccessor(tables: [Notes])
+@DriftAccessor(tables: [Notes, NoteTags, Tags])
 class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
   NotesDao(super.db);
 
@@ -23,6 +25,7 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
 
   /// Builds the `ORDER BY` terms for the configured sort options.
   ///
+  /// Pinned notes always come first, then the configured sort applies.
   /// Title sorting is case-insensitive (SQLite `LOWER`), and every mode gets a
   /// stable secondary term so notes with equal keys never jump around.
   List<OrderingTerm Function($NotesTable)> _orderTerms(
@@ -37,6 +40,7 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
       SortBy.title => (t) => OrderingTerm(expression: t.title.lower(), mode: mode),
     };
     return [
+      (t) => OrderingTerm(expression: t.isPinned, mode: OrderingMode.desc),
       primary,
       (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
     ];
@@ -65,6 +69,42 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
             ..orderBy(_orderTerms(sortBy, sortDirection)))
           .watch();
 
+  /// Watch notes that are not in any folder (the permanent "Unfiled" view).
+  Stream<List<Note>> watchUnfiledNotes({
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) =>
+      (select(notes)
+            ..where((t) => t.folderId.isNull() & t.deletedAt.isNull())
+            ..orderBy(_orderTerms(sortBy, sortDirection)))
+          .watch();
+
+  /// Watch active notes carrying [tagId], optionally narrowed to a folder or
+  /// to unfiled notes.
+  Stream<List<Note>> watchNotesByTag(
+    int tagId, {
+    int? folderId,
+    bool unfiledOnly = false,
+    SortBy sortBy = SortBy.updated,
+    SortDirection sortDirection = SortDirection.desc,
+  }) {
+    final query = select(notes).join([
+      innerJoin(noteTags, noteTags.noteId.equalsExp(notes.id)),
+    ])
+      ..where(noteTags.tagId.equals(tagId) & notes.deletedAt.isNull());
+    if (unfiledOnly) {
+      query.where(notes.folderId.isNull());
+    } else if (folderId != null) {
+      query.where(notes.folderId.equals(folderId));
+    }
+    query.orderBy(
+      _orderTerms(sortBy, sortDirection).map((term) => term(notes)).toList(),
+    );
+    return query
+        .watch()
+        .map((rows) => rows.map((r) => r.readTable(notes)).toList());
+  }
+
   /// Watch trashed notes.
   Stream<List<Note>> watchTrashNotes() => (select(notes)
         ..where((t) => t.deletedAt.isNotNull())
@@ -80,12 +120,23 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
   Stream<List<Note>> searchNotes(String query) {
     final escaped = _escapeLike(query.trim());
     final pattern = '%$escaped%';
+    // Tag names participate in search. A correlated EXISTS keeps notes unique
+    // (a note with several matching tags still appears once) and avoids a
+    // join that would break the table ordering below.
+    final tagged = select(tags).join([
+      innerJoin(noteTags, noteTags.tagId.equalsExp(tags.id)),
+    ])
+      ..where(
+        noteTags.noteId.equalsExp(notes.id) &
+            tags.name.like(pattern, escapeChar: _escape),
+      );
     return (select(notes)
           ..where((t) =>
               t.deletedAt.isNull() &
               (t.title.like(pattern, escapeChar: _escape) |
                   (t.isLocked.equals(false) &
-                      t.content.like(pattern, escapeChar: _escape))))
+                      (t.content.like(pattern, escapeChar: _escape) |
+                          existsQuery(tagged)))))
           ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
         .watch();
   }
@@ -100,6 +151,20 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
   Future<int> insertNote(NotesCompanion note) => into(notes).insert(note);
 
   Future<bool> updateNote(NotesCompanion note) => update(notes).replace(note);
+
+  Future<void> moveNotesToFolder(List<int> ids, int? folderId) async {
+    if (ids.isEmpty) return;
+    await (update(notes)..where((t) => t.id.isIn(ids))).write(
+      NotesCompanion(folderId: Value<int?>(folderId)),
+    );
+  }
+
+  Future<void> setPinnedForNotes(List<int> ids, bool pinned) async {
+    if (ids.isEmpty) return;
+    await (update(notes)..where((t) => t.id.isIn(ids))).write(
+      NotesCompanion(isPinned: Value(pinned)),
+    );
+  }
 
   // ── Soft delete (trash) ─────────────────────────────────────────────────────
 

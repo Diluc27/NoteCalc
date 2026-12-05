@@ -13,3 +13,8 @@ final noteCountPerFolderProvider =
     FutureProvider<Map<int, int>>((ref) {
   return ref.watch(foldersRepositoryProvider).getNoteCountPerFolder();
 });
+
+/// Count of active notes with no folder, shown on the permanent Unfiled row.
+final unfiledNoteCountProvider = FutureProvider<int>((ref) {
+  return ref.watch(foldersRepositoryProvider).getUnfiledNoteCount();
+});
