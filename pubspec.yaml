@@ -54,6 +54,8 @@ dependencies:
   pdf: ^3.13.1
   # Phase 9: let the user pick a JSON backup file to restore.
   file_selector: ^1.1.0
+  # Phase 10: biometric / device-credential authentication for private notes.
+  local_auth: ^3.0.2
 
 dev_dependencies:
   flutter_test:

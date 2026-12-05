@@ -31,6 +31,7 @@ class SettingsScreen extends ConsumerWidget {
     final defaultFolderId = ref.watch(defaultFolderIdProvider);
     final currencySymbol = ref.watch(currencySymbolProvider);
     final numberGrouping = ref.watch(numberGroupingProvider);
+    final autoLockDelay = ref.watch(autoLockDelayProvider);
 
     final folders = ref.watch(foldersListProvider).value ?? const <Folder>[];
     final version = ref.watch(appVersionProvider).value ?? '—';
@@ -213,6 +214,49 @@ class SettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            // ── Security ──────────────────────────────────────────────────
+            const SectionHeader(label: 'Security'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: AppListTile(
+                icon: Icons.lock_clock_outlined,
+                title: 'Auto-lock private notes',
+                subtitle: 'Close an open locked note after you leave the app',
+                trailing: _TrailingValue(text: _autoLockLabel(autoLockDelay)),
+                showChevron: true,
+                onTap: () async {
+                  final picked = await _showChoices<AutoLockDelay>(
+                    context,
+                    title: 'Auto-lock private notes',
+                    selected: autoLockDelay,
+                    options: const [
+                      _Choice(
+                        AutoLockDelay.immediately,
+                        'Immediately',
+                        subtitle: 'Lock as soon as the app is backgrounded',
+                      ),
+                      _Choice(
+                        AutoLockDelay.thirtySeconds,
+                        'After 30 seconds',
+                        subtitle: 'Recommended',
+                      ),
+                      _Choice(
+                        AutoLockDelay.twoMinutes,
+                        'After 2 minutes',
+                      ),
+                    ],
+                  );
+                  if (picked != null) {
+                    await ref
+                        .read(autoLockDelayProvider.notifier)
+                        .set(picked);
+                  }
+                },
               ),
             ),
 
@@ -461,6 +505,12 @@ String _sortDirectionLabel(SortBy sortBy, SortDirection direction) {
 String _groupingLabel(NumberGrouping value) => switch (value) {
       NumberGrouping.international => 'International',
       NumberGrouping.indian => 'Indian',
+    };
+
+String _autoLockLabel(AutoLockDelay value) => switch (value) {
+      AutoLockDelay.immediately => 'Immediately',
+      AutoLockDelay.thirtySeconds => 'After 30 seconds',
+      AutoLockDelay.twoMinutes => 'After 2 minutes',
     };
 
 String _currencyLabel(String symbol) => switch (symbol) {

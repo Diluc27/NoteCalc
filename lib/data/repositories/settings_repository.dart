@@ -19,6 +19,7 @@ class SettingsRepository {
   static const _kNumberGrouping = 'number_grouping';
   static const _kHapticsEnabled = 'haptics_enabled';
   static const _kReduceMotionOverride = 'reduce_motion_override';
+  static const _kAutoLockDelay = 'auto_lock_delay';
 
   // ── Generic ────────────────────────────────────────────────────────────────
 
@@ -163,6 +164,20 @@ class SettingsRepository {
     await setString(_kReduceMotionOverride, value.toString());
   }
 
+  // ── Auto-lock ──────────────────────────────────────────────────────────────
+
+  Future<AutoLockDelay> getAutoLockDelay() async {
+    final v = await getString(_kAutoLockDelay);
+    return AutoLockDelay.values.firstWhere(
+      (e) => e.name == v,
+      orElse: () => AutoLockDelay.thirtySeconds,
+    );
+  }
+
+  Future<void> setAutoLockDelay(AutoLockDelay value) async {
+    await setString(_kAutoLockDelay, value.name);
+  }
+
   // ── Bulk load ──────────────────────────────────────────────────────────────
 
   Future<InitialSettings> loadAll() async {
@@ -176,6 +191,7 @@ class SettingsRepository {
       numberGrouping: await getNumberGrouping(),
       hapticsEnabled: await getHapticsEnabled(),
       reduceMotionOverride: await getReduceMotionOverride(),
+      autoLockDelay: await getAutoLockDelay(),
     );
   }
 }
@@ -191,6 +207,7 @@ class InitialSettings {
     required this.numberGrouping,
     required this.hapticsEnabled,
     required this.reduceMotionOverride,
+    required this.autoLockDelay,
   });
 
   final ThemeMode themeMode;
@@ -202,4 +219,5 @@ class InitialSettings {
   final NumberGrouping numberGrouping;
   final bool hapticsEnabled;
   final bool reduceMotionOverride;
+  final AutoLockDelay autoLockDelay;
 }

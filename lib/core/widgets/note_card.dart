@@ -33,12 +33,15 @@ class NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final locked = note.isLocked;
 
-    final parsed = note.content
-        .split('\n')
-        .where((line) => line.trim().isNotEmpty)
-        .map(parseLine)
-        .toList();
+    final parsed = locked
+        ? const <ParsedLine>[]
+        : note.content
+            .split('\n')
+            .where((line) => line.trim().isNotEmpty)
+            .map(parseLine)
+            .toList();
     final visible = parsed.take(2).toList();
     final extraCount = (parsed.length - 2).clamp(0, 999);
 
@@ -75,6 +78,17 @@ class NoteCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 9),
+                ],
+                if (locked) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.lock_rounded,
+                      size: 14,
+                      color: t.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                 ],
                 Expanded(
                   child: Text(
@@ -143,7 +157,28 @@ class NoteCard extends StatelessWidget {
                 ],
               ),
             ],
-            if (visible.isNotEmpty) ...[
+            if (locked) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    Icons.visibility_off_rounded,
+                    size: 14,
+                    color: t.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '••••••••••',
+                    style: AppTypeScale.body(
+                      context: context,
+                      fontSize: 12.5,
+                      color: t.textSecondary,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ] else if (visible.isNotEmpty) ...[
               const SizedBox(height: 10),
               for (final line in visible)
                 Padding(
@@ -227,7 +262,13 @@ class NoteCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                TotalPill(note.total),
+                if (locked)
+                  TotalPill.text(
+                    '••••',
+                    semanticLabel: 'Total hidden because this note is locked',
+                  )
+                else
+                  TotalPill(note.total),
               ],
             ),
           ],

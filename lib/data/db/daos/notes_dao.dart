@@ -135,8 +135,8 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
               t.deletedAt.isNull() &
               (t.title.like(pattern, escapeChar: _escape) |
                   (t.isLocked.equals(false) &
-                      t.content.like(pattern, escapeChar: _escape)) |
-                  existsQuery(tagged)))
+                      (t.content.like(pattern, escapeChar: _escape) |
+                          existsQuery(tagged)))))
           ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
         .watch();
   }

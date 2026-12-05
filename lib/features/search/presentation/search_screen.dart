@@ -346,7 +346,9 @@ class _ResultCard extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Finds the first content line containing [query] (case-insensitive).
+  /// Locked notes never expose their content, so they return no snippet.
   String? _findSnippet() {
+    if (note.isLocked) return null;
     for (final line in note.content.split('\n')) {
       if (line.toLowerCase().contains(query.toLowerCase())) return line.trim();
     }
@@ -366,12 +368,26 @@ class _ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _HighlightedText(
-            text: title,
-            query: query,
-            style: AppTypeScale.title(context: context, fontSize: 14),
-            highlightBg: highlightBg,
-            highlightFg: t.accent,
+          Row(
+            children: [
+              if (note.isLocked) ...[
+                Icon(
+                  Icons.lock_rounded,
+                  size: 13,
+                  color: t.textSecondary,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: _HighlightedText(
+                  text: title,
+                  query: query,
+                  style: AppTypeScale.title(context: context, fontSize: 14),
+                  highlightBg: highlightBg,
+                  highlightFg: t.accent,
+                ),
+              ),
+            ],
           ),
           if (snippet != null) ...[
             const SizedBox(height: 4),

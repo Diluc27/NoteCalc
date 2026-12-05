@@ -60,6 +60,9 @@ Future<void> main() async {
         reduceMotionOverrideProvider.overrideWith(
           () => ReduceMotionOverrideNotifier(initial.reduceMotionOverride),
         ),
+        autoLockDelayProvider.overrideWith(
+          () => AutoLockDelayNotifier(initial.autoLockDelay),
+        ),
         // Open the notes list on the configured default folder.
         selectedFolderProvider.overrideWith(
           () => SelectedFolderNotifier(initial.defaultFolderId),

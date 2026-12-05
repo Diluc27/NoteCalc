@@ -23,6 +23,9 @@ import '../../export/domain/export_document.dart';
 import '../../export/presentation/note_export_sheet.dart';
 import '../../folders/presentation/widgets/folder_widgets.dart';
 import '../../folders/providers/folders_providers.dart';
+import '../../lock/presentation/lock_support.dart';
+import '../../lock/services/lock_auth_service.dart';
+import '../../lock/services/lock_platform_service.dart';
 import '../../settings/providers/settings_providers.dart';
 import '../providers/notes_providers.dart';
 import 'widgets/tag_picker_sheet.dart';
@@ -35,7 +38,8 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
   ConsumerState<NoteEditorScreen> createState() => _NoteEditorScreenState();
 }
 
-class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
+class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
+    with WidgetsBindingObserver {
   // ── State ────────────────────────────────────────────────────────────────
   late final TextEditingController _titleController;
   final List<TextEditingController> _lineControllers = [];
@@ -45,6 +49,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   double _total = 0.0;
   bool _loaded = false;
 
+  /// True while a locked note is open but has not been authenticated yet.
+  bool _locked = false;
+  bool _authenticating = false;
+  bool _lockAuthenticated = false;
+  bool _secureWindowApplied = false;
+  DateTime? _backgroundedAt;
+  late final LockPlatformService _lockPlatform;
+
   Timer? _saveTimer;
   Timer? _totalTimer;
 
@@ -52,6 +64,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   @override
   void initState() {
     super.initState();
+    _lockPlatform = ref.read(lockPlatformServiceProvider);
+    WidgetsBinding.instance.addObserver(this);
     _titleController = TextEditingController();
     _addLineController('');
     _loadNote();
@@ -62,6 +76,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         await ref.read(notesRepositoryProvider).getNoteById(widget.noteId);
     if (note == null || !mounted) return;
 
+    if (note.isLocked) {
+      setState(() {
+        _note = note;
+        _locked = true;
+        _loaded = true;
+      });
+      _applySecureWindow(true);
+      final unlocked = await _authenticateForUnlock();
+      if (!mounted || !unlocked) return;
+      await _applyNote(note);
+      return;
+    }
+
+    await _applyNote(note);
+  }
+
+  Future<void> _applyNote(Note note) async {
     final rawLines =
         note.content.isEmpty ? [''] : note.content.split('\n');
 
@@ -71,11 +102,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       _addLineController(line);
     }
 
+    if (!mounted) return;
     setState(() {
       _titleController.text = note.title;
       _lines = List<String>.from(rawLines);
       _note = note;
       _loaded = true;
+      _locked = false;
+      _lockAuthenticated = note.isLocked;
     });
 
     _recomputeTotal();
@@ -86,6 +120,92 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         if (mounted) FocusScope.of(context).requestFocus(FocusNode());
       });
     }
+  }
+
+  Future<bool> _authenticateForUnlock() async {
+    final result = await _authenticate('Unlock this private note');
+    if (!mounted) return false;
+    if (result == LockAuthResult.success) {
+      setState(() => _lockAuthenticated = true);
+      return true;
+    }
+    if (result == LockAuthResult.unavailable) {
+      await showNoSecureLockScreenDialog(context, ref);
+    }
+    return false;
+  }
+
+  Future<LockAuthResult> _authenticate(String reason) async {
+    if (_authenticating) return LockAuthResult.failed;
+    _authenticating = true;
+    try {
+      return await ref.read(lockAuthServiceProvider).authenticate(reason);
+    } finally {
+      _authenticating = false;
+    }
+  }
+
+  /// Authenticates for an action that exposes locked content (export, share,
+  /// duplicate or changing the lock itself).
+  Future<bool> _requireAuthentication(String action) async {
+    final result = await _authenticate('Authenticate to $action this note');
+    if (!mounted) return false;
+    switch (result) {
+      case LockAuthResult.success:
+        return true;
+      case LockAuthResult.unavailable:
+        await showNoSecureLockScreenDialog(context, ref);
+        return false;
+      case LockAuthResult.cancelled:
+        return false;
+      case LockAuthResult.failed:
+      case LockAuthResult.error:
+        AppSnackBar.show(
+          context,
+          message: 'Authentication required to $action this note',
+          icon: Icons.lock_outline_rounded,
+        );
+        return false;
+    }
+  }
+
+  void _applySecureWindow(bool secure) {
+    if (_secureWindowApplied == secure) return;
+    _secureWindowApplied = secure;
+    unawaited(_lockPlatform.setSecure(secure));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Ignore the lifecycle churn caused by the system authentication prompt.
+    if (_authenticating || !(_note?.isLocked ?? false)) return;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _backgroundedAt ??= DateTime.now();
+      if (ref.read(autoLockDelayProvider) == AutoLockDelay.immediately) {
+        _relockAndClose();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      final since = _backgroundedAt;
+      _backgroundedAt = null;
+      if (since == null) return;
+      final delay = ref.read(autoLockDelayProvider);
+      if (delay == AutoLockDelay.immediately) {
+        _relockAndClose();
+      } else if (DateTime.now().difference(since) >= delay.duration) {
+        _relockAndClose();
+      }
+    }
+  }
+
+  void _relockAndClose() {
+    if (!mounted || !_lockAuthenticated) return;
+    setState(() {
+      _lockAuthenticated = false;
+      _locked = true;
+    });
+    _close();
   }
 
   void _addLineController(String text) {
@@ -106,6 +226,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_secureWindowApplied) {
+      unawaited(_lockPlatform.setSecure(false));
+    }
     _saveTimer?.cancel();
     _totalTimer?.cancel();
     _titleController.dispose();
@@ -230,6 +354,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   Future<void> _duplicateNote() async {
     await _saveNow();
+    if ((_note?.isLocked ?? false) &&
+        !await _requireAuthentication('duplicate')) {
+      return;
+    }
     await ref.read(notesRepositoryProvider).duplicateNote(widget.noteId);
     if (!mounted) return;
     AppSnackBar.show(
@@ -260,6 +388,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   Future<void> _exportNote() async {
     await _saveNow();
+    if ((_note?.isLocked ?? false) &&
+        !await _requireAuthentication('export')) {
+      return;
+    }
     final note =
         await ref.read(notesRepositoryProvider).getNoteById(widget.noteId);
     if (note == null || !mounted) return;
@@ -271,6 +403,49 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       document: buildExportDocument(note, customEmoji: customEmoji),
       currencySymbol: ref.read(currencySymbolProvider),
       numberGrouping: ref.read(numberGroupingProvider),
+    );
+  }
+
+  Future<void> _toggleLock() async {
+    await _saveNow();
+    final note =
+        await ref.read(notesRepositoryProvider).getNoteById(widget.noteId);
+    if (note == null || !mounted) return;
+
+    final locking = !note.isLocked;
+    if (!await _requireAuthentication(locking ? 'lock' : 'unlock')) return;
+    if (!mounted) return;
+
+    await ref
+        .read(notesRepositoryProvider)
+        .updateNote(id: widget.noteId, isLocked: locking);
+    if (!mounted) return;
+
+    if (locking) {
+      _applySecureWindow(true);
+      setState(() {
+        _note = _note?.copyWith(isLocked: true);
+        _locked = true;
+        _lockAuthenticated = false;
+      });
+      AppSnackBar.show(
+        context,
+        message: 'Note locked',
+        icon: Icons.lock_rounded,
+      );
+      _close();
+      return;
+    }
+
+    _applySecureWindow(false);
+    setState(() {
+      _note = _note?.copyWith(isLocked: false);
+      _locked = false;
+    });
+    AppSnackBar.show(
+      context,
+      message: 'Note unlocked',
+      icon: Icons.lock_open_rounded,
     );
   }
 
@@ -368,6 +543,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         ref.watch(noteTagsProvider(widget.noteId)).value ?? const <Tag>[];
     final customEmoji =
         ref.watch(customEmojiMapProvider).value ?? const <String, String>{};
+
+    if (_locked) {
+      return _buildLockedScaffold(context);
+    }
 
     if (!_loaded) {
       return Scaffold(
@@ -497,6 +676,77 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
   }
 
+  Widget _buildLockedScaffold(BuildContext context) {
+    final t = context.tokens;
+    return Scaffold(
+      appBar: AppBar(
+        leading: PressableScale(
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+            onPressed: _close,
+          ),
+        ),
+      ),
+      body: ContentWidth(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: t.surfaceSunken,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: t.outline),
+                  ),
+                  child: Icon(
+                    Icons.lock_rounded,
+                    size: 28,
+                    color: t.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'This note is locked',
+                  textAlign: TextAlign.center,
+                  style: AppTypeScale.title(context: context, fontSize: 19),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Unlock with your device biometrics or PIN to view its '
+                  'contents.',
+                  textAlign: TextAlign.center,
+                  style: AppTypeScale.body(
+                    context: context,
+                    fontSize: 13.5,
+                    color: t.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                FilledButton.icon(
+                  onPressed: _retryUnlock,
+                  icon: const Icon(Icons.lock_open_rounded, size: 18),
+                  label: const Text('Unlock'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _retryUnlock() async {
+    final note = _note;
+    if (note == null || _authenticating) return;
+    final unlocked = await _authenticateForUnlock();
+    if (!mounted || !unlocked) return;
+    await _applyNote(note);
+  }
+
   AppBar _buildAppBar(BuildContext context) {
     final t = context.tokens;
     final menuMotion = AppMotion.prefersReducedMotion(context)
@@ -538,6 +788,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   await _moveNote();
                 case 'export':
                   await _exportNote();
+                case 'lock':
+                  await _toggleLock();
                 case 'delete':
                   await _deleteNote();
               }
@@ -564,9 +816,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               _menuItem(
                 ctx,
                 value: 'lock',
-                icon: Icons.lock_outline_rounded,
-                label: 'Lock (coming soon)',
-                enabled: false,
+                icon: (_note?.isLocked ?? false)
+                    ? Icons.lock_open_rounded
+                    : Icons.lock_outline_rounded,
+                label: (_note?.isLocked ?? false)
+                    ? 'Unlock note'
+                    : 'Lock note',
               ),
               _menuItem(
                 ctx,
