@@ -26,10 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>NoteCalc uses the camera to scan a bill into note lines on your device.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>NoteCalc uses Face ID to unlock private notes that you have locked.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>NoteCalc uses the microphone to dictate note lines when you tap the mic button.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>NoteCalc lets you pick a bill photo to scan into note lines on your device.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>NoteCalc uses speech recognition to turn your voice into note text on your device.</string>
 	<key>UIApplicationSceneManifest</key>

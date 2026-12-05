@@ -13,6 +13,7 @@ import 'features/folders/presentation/folders_screen.dart';
 import 'features/insights/presentation/insights_screen.dart';
 import 'features/notes/presentation/note_editor_screen.dart';
 import 'features/notes/presentation/notes_list_screen.dart';
+import 'features/ocr/presentation/bill_scan_screen.dart';
 import 'features/search/presentation/search_screen.dart';
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/settings/providers/settings_providers.dart';
@@ -114,6 +115,15 @@ final _router = GoRouter(
       pageBuilder: (context, state) => sharedAxisPage(
         pageKey: state.pageKey,
         child: const InsightsScreen(),
+      ),
+    ),
+
+    // Bill scan (OCR) -> review -> add to note.
+    GoRoute(
+      path: '/scan-bill',
+      pageBuilder: (context, state) => sharedAxisPage(
+        pageKey: state.pageKey,
+        child: const BillScanScreen(),
       ),
     ),
   ],

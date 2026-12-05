@@ -1,10 +1,10 @@
-import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/animations/motion.dart';
 import '../../../core/theme/tokens/app_design_tokens.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_snack_bar.dart';
 import '../../../core/widgets/content_width.dart';
@@ -19,7 +19,6 @@ import '../../folders/presentation/widgets/folder_widgets.dart';
 import '../../folders/providers/folders_providers.dart';
 import '../../settings/providers/settings_providers.dart';
 import '../providers/notes_providers.dart';
-import 'note_editor_screen.dart';
 import 'widgets/note_open_container.dart';
 
 class NotesListScreen extends ConsumerWidget {
@@ -249,42 +248,86 @@ class NotesListScreen extends ConsumerWidget {
         ),
       ),
 
-        // ── Extended FAB with a container transform into the new note ────
+        // New-note menu (new note / scan bill).
         floatingActionButton: selectionMode
             ? null
-            : OpenContainer(
-        transitionDuration: AppMotion.prefersReducedMotion(context)
-            ? Duration.zero
-            : AppMotion.base,
-        transitionType: ContainerTransitionType.fade,
-        tappable: false,
-        closedColor: Colors.transparent,
-        openColor: Theme.of(context).scaffoldBackgroundColor,
-        middleColor: Theme.of(context).scaffoldBackgroundColor,
-        closedElevation: 0,
-        openElevation: 0,
-        closedShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(t.radius20),
-        ),
-        openShape: const RoundedRectangleBorder(),
-        closedBuilder: (context, open) => PressableScale(
-          child: FloatingActionButton.extended(
-            onPressed: () {
-              AppHaptics.selection(context);
-              open();
-            },
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('New note'),
-          ),
-        ),
-        openBuilder: (context, close) => const _NewNoteGate(),
-      ),
+            : PressableScale(
+                child: FloatingActionButton.extended(
+                  onPressed: () {
+                    AppHaptics.selection(context);
+                    _showNewNoteMenu(context, ref);
+                  },
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New note'),
+                ),
+              ),
       ),
     );
   }
 
-  // ── Multi-select actions ────────────────────────────────────────────────
+  Future<void> _showNewNoteMenu(BuildContext context, WidgetRef ref) async {
+    final action = await AppBottomSheet.show<_NewNoteAction>(
+      context,
+      isScrollControlled: false,
+      builder: (sheetContext) {
+        final t = sheetContext.tokens;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Text(
+                    'New note',
+                    style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                          color: t.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.edit_note_rounded),
+                  title: const Text('Blank note'),
+                  subtitle: const Text('Start typing items and amounts'),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_NewNoteAction.blank),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.document_scanner_outlined),
+                  title: const Text('Scan bill'),
+                  subtitle: const Text('Take a photo or pick from gallery'),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_NewNoteAction.scanBill),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
 
+    if (action == null || !context.mounted) return;
+    switch (action) {
+      case _NewNoteAction.blank:
+        await _createAndOpenNote(context, ref);
+      case _NewNoteAction.scanBill:
+        context.push('/scan-bill');
+    }
+  }
+
+  Future<void> _createAndOpenNote(BuildContext context, WidgetRef ref) async {
+    final folderId =
+        ref.read(selectedFolderProvider) ?? ref.read(defaultFolderIdProvider);
+    final id = await ref
+        .read(notesRepositoryProvider)
+        .createNote(title: '', folderId: folderId);
+    if (!context.mounted) return;
+    context.push('/notes/$id');
+  }
   void _selectAll(WidgetRef ref) {
     final notes = ref.read(activeNotesProvider).value ?? const <Note>[];
     ref
@@ -366,46 +409,7 @@ class _ActionIcon extends StatelessWidget {
   }
 }
 
-/// Creates the note, then shows the editor inside the already-open container.
-class _NewNoteGate extends ConsumerStatefulWidget {
-  const _NewNoteGate();
-
-  @override
-  ConsumerState<_NewNoteGate> createState() => _NewNoteGateState();
-}
-
-class _NewNoteGateState extends ConsumerState<_NewNoteGate> {
-  int? _noteId;
-
-  @override
-  void initState() {
-    super.initState();
-    _create();
-  }
-
-  Future<void> _create() async {
-    // A folder chip that is explicitly selected wins; otherwise new notes go
-    // into the default folder chosen in Settings.
-    final folderId = ref.read(selectedFolderProvider) ??
-        ref.read(defaultFolderIdProvider);
-    final id = await ref
-        .read(notesRepositoryProvider)
-        .createNote(title: '', folderId: folderId);
-    if (mounted) setState(() => _noteId = id);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final id = _noteId;
-    if (id == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    return NoteEditorScreen(noteId: id);
-  }
-}
+enum _NewNoteAction { blank, scanBill }
 
 /// One row in the animated list: either a section header or a note.
 @immutable
