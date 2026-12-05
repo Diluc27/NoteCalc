@@ -96,6 +96,11 @@ class NotesListScreen extends ConsumerWidget {
                           onPressed: () => context.push('/search'),
                         ),
                         _ActionIcon(
+                          icon: Icons.insights_rounded,
+                          tooltip: 'Insights',
+                          onPressed: () => context.push('/insights'),
+                        ),
+                        _ActionIcon(
                           icon: Icons.folder_outlined,
                           tooltip: 'Folders',
                           onPressed: () => context.push('/folders'),

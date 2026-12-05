@@ -10,6 +10,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'features/backup/presentation/backup_screen.dart';
 import 'features/emoji/presentation/emoji_dictionary_screen.dart';
 import 'features/folders/presentation/folders_screen.dart';
+import 'features/insights/presentation/insights_screen.dart';
 import 'features/notes/presentation/note_editor_screen.dart';
 import 'features/notes/presentation/notes_list_screen.dart';
 import 'features/search/presentation/search_screen.dart';
@@ -104,6 +105,15 @@ final _router = GoRouter(
       pageBuilder: (context, state) => sharedAxisPage(
         pageKey: state.pageKey,
         child: const BackupScreen(),
+      ),
+    ),
+
+    // Insights / charts.
+    GoRoute(
+      path: '/insights',
+      pageBuilder: (context, state) => sharedAxisPage(
+        pageKey: state.pageKey,
+        child: const InsightsScreen(),
       ),
     ),
   ],

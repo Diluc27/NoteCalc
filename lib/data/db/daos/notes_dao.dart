@@ -247,4 +247,59 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
       (select(notes)..where((t) => t.deletedAt.isNotNull())).get();
 
   Future<List<Note>> getTrashedNotes() => getTrashNotes();
+
+  // ── Insights ───────────────────────────────────────────────────────────────────
+
+  /// Lightweight rows for insights aggregation. Selects only the columns needed
+  /// for line parsing and time/folder grouping, filtered in SQL (no trashed
+  /// notes, optional createdAt range).
+  Future<List<InsightNoteRow>> getInsightNoteRows({
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final query = selectOnly(notes)
+      ..addColumns([
+        notes.id,
+        notes.title,
+        notes.content,
+        notes.createdAt,
+        notes.folderId,
+      ])
+      ..where(notes.deletedAt.isNull());
+    if (from != null) {
+      query.where(notes.createdAt.isBiggerOrEqualValue(from));
+    }
+    if (to != null) {
+      query.where(notes.createdAt.isSmallerThanValue(to));
+    }
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => InsightNoteRow(
+            id: row.read(notes.id)!,
+            title: row.read(notes.title) ?? '',
+            content: row.read(notes.content) ?? '',
+            createdAt: row.read(notes.createdAt)!,
+            folderId: row.read(notes.folderId),
+          ),
+        )
+        .toList();
+  }
+}
+
+/// Minimal note projection used by insights aggregation.
+class InsightNoteRow {
+  const InsightNoteRow({
+    required this.id,
+    required this.title,
+    required this.content,
+    required this.createdAt,
+    required this.folderId,
+  });
+
+  final int id;
+  final String title;
+  final String content;
+  final DateTime createdAt;
+  final int? folderId;
 }
