@@ -65,12 +65,13 @@ class AmountText extends StatelessWidget {
       fontWeight: fontWeight,
       color: color ?? tokens.textPrimary,
     );
+    final display = _text ?? _format(value ?? 0);
 
     return Text(
-      _text ?? _format(value ?? 0),
+      display,
       style: style,
       textAlign: textAlign,
-      semanticsLabel: semanticLabel,
+      semanticsLabel: semanticLabel ?? 'Amount $display',
       maxLines: maxLines,
       overflow: overflow,
     );

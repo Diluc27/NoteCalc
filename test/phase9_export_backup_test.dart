@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:notecalc/core/format/amount_formatter.dart'
@@ -88,7 +89,7 @@ void main() {
       final text = buildShareText(document, currencySymbol: r'$');
 
       expect(text, contains('Trip'));
-      expect(text, contains('4 May 2026'));
+      expect(text, contains(DateFormat.yMMMd().format(DateTime(2026, 5, 4))));
       expect(text, contains('🚌 bus'));
       expect(text, contains('snack'));
       expect(text, contains(r'$250.00'));

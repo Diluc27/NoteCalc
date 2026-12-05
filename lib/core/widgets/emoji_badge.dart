@@ -28,7 +28,7 @@ class EmojiBadge extends StatelessWidget {
     final t = context.tokens;
     final hasEmoji = emoji != null && emoji!.trim().isNotEmpty;
 
-    return Container(
+    final badge = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -39,12 +39,16 @@ class EmojiBadge extends StatelessWidget {
             )
           : null,
       child: hasEmoji
-          ? Text(
-              emoji!,
-              style: TextStyle(fontSize: size * 0.52),
-              semanticsLabel: semanticLabel,
+          ? ExcludeSemantics(
+              child: Text(
+                emoji!,
+                style: TextStyle(fontSize: size * 0.52),
+              ),
             )
           : null,
     );
+
+    if (!hasEmoji) return ExcludeSemantics(child: badge);
+    return Semantics(label: semanticLabel ?? 'Emoji $emoji', child: badge);
   }
 }

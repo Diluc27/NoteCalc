@@ -30,6 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Phase 11: Material/Cupertino localizations for English and Hindi.
+  flutter_localizations:
+    sdk: flutter
 
   # Material UI (replacement for deprecated package:flutter/material.dart)
   material_ui: ^1.11.1
@@ -79,6 +82,9 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Phase 11: generate ARB-backed localizations. English is the base and
+  # Hindi is the second supported language; emoji keywords stay English.
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

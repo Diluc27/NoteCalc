@@ -158,7 +158,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             Text(
               'This file has ${backup.notes.length} notes and '
               '${backup.folders.length} folders, exported '
-              '${DateFormat('d MMM yyyy').format(backup.exportedAt)}.',
+              '${DateFormat.yMMMd(Localizations.localeOf(dialogContext).toString()).format(backup.exportedAt)}.',
               style: AppTypeScale.body(
                 context: dialogContext,
                 fontSize: 13.5,

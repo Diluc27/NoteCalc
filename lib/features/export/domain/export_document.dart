@@ -147,7 +147,7 @@ String _escapeCsvField(String value) {
 }
 
 /// A human-readable date used by every export.
-String formatExportDate(DateTime date) => DateFormat('d MMM yyyy').format(date);
+String formatExportDate(DateTime date) => DateFormat.yMMMd().format(date);
 
 /// A filesystem-safe base name for an exported note.
 String exportFileBaseName(String title) {

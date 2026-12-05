@@ -1,0 +1,406 @@
+{
+  "@@locale": "hi",
+  "appTitle": "NoteCalc",
+  "notes": "नोट्स",
+  "search": "खोजें",
+  "folders": "फ़ोल्डर",
+  "settings": "सेटिंग्स",
+  "trash": "कचरा",
+  "newNote": "नया नोट",
+  "newAction": "नया",
+  "newFolder": "नया फ़ोल्डर",
+  "all": "सभी",
+  "allTags": "सभी टैग",
+  "unfiled": "बिना फ़ोल्डर",
+  "untitled": "बिना शीर्षक",
+  "cancel": "रद्द करें",
+  "save": "सहेजें",
+  "done": "हो गया",
+  "close": "बंद करें",
+  "edit": "संपादित करें",
+  "delete": "हटाएँ",
+  "retry": "फिर कोशिश करें",
+  "closeSelection": "चयन बंद करें",
+  "selectAll": "सभी चुनें",
+  "moveToFolder": "फ़ोल्डर में ले जाएँ",
+  "pin": "पिन करें",
+  "selectedCount": "{count} चयनित",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesCount": "{count, plural, =0{कोई नोट नहीं} =1{1 नोट} other{{count} नोट}}",
+  "@notesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resultsCount": "{count, plural, =0{कोई परिणाम नहीं} =1{1 परिणाम} other{{count} परिणाम}}",
+  "@resultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lineCount": "{count, plural, =1{1 पंक्ति} other{{count} पंक्तियाँ}}",
+  "@lineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysLeft": "{days} {days, plural, =1{दिन} other{दिन}} बचे",
+  "@daysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "searchNotesHint": "नोट्स खोजें।",
+  "recentSearches": "हाल की खोजें",
+  "recentSearchesEmpty": "आपकी हाल की खोजें यहाँ दिखाई देंगी।",
+  "noResultsTitle": "कोई परिणाम नहीं मिला",
+  "noResultsBody": "कोई दूसरा शब्द आज़माएँ या अपनी वर्तनी जाँचें।",
+  "clearSearch": "खोज साफ़ करें",
+  "searchAgainFor": "{query} के लिए फिर खोजें",
+  "@searchAgainFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "somethingWentWrongTitle": "कुछ गलत हो गया",
+  "somethingWentWrongBody": "आपके नोट्स सुरक्षित हैं। यह स्क्रीन बंद करें और फिर कोशिश करें।",
+  "databaseErrorMessage": "आपके नोट्स लोड नहीं हो सके। आपके नोट्स सुरक्षित हैं, कृपया फिर कोशिश करें।",
+  "noFoldersTitle": "अभी कोई फ़ोल्डर नहीं",
+  "noFoldersBody": "व्यवस्थित रखने के लिए अपने नोट्स को फ़ोल्डरों में बाँटें।",
+  "createFirstFolder": "पहला फ़ोल्डर बनाएँ",
+  "folderName": "फ़ोल्डर का नाम",
+  "emoji": "इमोजी",
+  "chooseEmoji": "इमोजी चुनें",
+  "colour": "रंग",
+  "createFolder": "फ़ोल्डर बनाएँ",
+  "editFolder": "फ़ोल्डर संपादित करें",
+  "deleteFolderTitle": "फ़ोल्डर हटाएँ?",
+  "deleteFolderBody": "\"{name}\" हटाएँ? इसे वापस नहीं पाया जा सकता।",
+  "@deleteFolderBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteFolderWithNotesBody": "\"{name}\" में {count, plural, =1{1 नोट} other{{count} नोट}} हैं। उन्हें बिना फ़ोल्डर में ले जाया जाएगा।",
+  "@deleteFolderWithNotesBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashEmptyTitle": "कचरा खाली है",
+  "trashEmptyBody": "हटाए गए नोट्स यहाँ 30 दिन रहते हैं, फिर चले जाते हैं।",
+  "noteRestored": "नोट बहाल हुआ",
+  "deleteForever": "हमेशा के लिए हटाएँ",
+  "deleteForeverTitle": "हमेशा के लिए हटाएँ?",
+  "deleteForeverBody": "हटाने के बाद यह नोट वापस नहीं पाया जा सकता।",
+  "emptyTrash": "कचरा खाली करें",
+  "emptyTrashTitle": "कचरा खाली करें?",
+  "emptyTrashBody": "कचरे का हर नोट हमेशा के लिए हट जाएगा।",
+  "trashEmptied": "कचरा खाली हो गया",
+  "deletedToday": "आज हटाया - जल्द हटेगा",
+  "restore": "बहाल करें",
+  "appearance": "रूप",
+  "theme": "थीम",
+  "light": "हल्का",
+  "dark": "गहरा",
+  "system": "सिस्टम",
+  "pureBlackDark": "शुद्ध काला डार्क मोड",
+  "pureBlackDarkSubtitle": "डार्क थीम में पूरी तरह काली पृष्ठभूमि",
+  "security": "सुरक्षा",
+  "autoLockPrivateNotes": "निजी नोट्स को अपने आप लॉक करें",
+  "autoLockPrivateNotesSubtitle": "ऐप छोड़ने के बाद खुला लॉक्ड नोट बंद करें",
+  "notesSection": "नोट्स",
+  "sortNotesBy": "नोट्स कैसे क्रमबद्ध करें",
+  "sortDirection": "क्रम की दिशा",
+  "defaultFolder": "नए नोट्स का डिफ़ॉल्ट फ़ोल्डर",
+  "defaultFolderTitle": "डिफ़ॉल्ट फ़ोल्डर",
+  "none": "कोई नहीं",
+  "newNotesUnfiled": "नए नोट्स बिना फ़ोल्डर में रहेंगे",
+  "formatting": "फ़ॉर्मैटिंग",
+  "currency": "मुद्रा चिह्न",
+  "numberGrouping": "संख्या समूहन",
+  "indian": "भारतीय",
+  "international": "अंतरराष्ट्रीय",
+  "data": "डेटा",
+  "backupRestore": "बैकअप और बहाली",
+  "about": "परिचय",
+  "version": "संस्करण",
+  "offline": "पूरी तरह ऑफ़लाइन काम करता है। खाता आवश्यक नहीं।",
+  "comingSoon": "जल्द आ रहा है",
+  "immediately": "तुरंत",
+  "after30Seconds": "30 सेकंड बाद",
+  "after2Minutes": "2 मिनट बाद",
+  "recommended": "अनुशंसित",
+  "lastModified": "अंतिम बदलाव",
+  "dateCreated": "बनाने की तारीख",
+  "titleSort": "शीर्षक",
+  "sortAscending": "बढ़ता क्रम",
+  "sortDescending": "घटता क्रम",
+  "lockImmediatelySubtitle": "ऐप पृष्ठभूमि में जाते ही लॉक करें",
+  "total": "कुल",
+  "amountCopied": "राशि कॉपी हुई",
+  "totalCopied": "कुल कॉपी हुआ",
+  "notePinned": "नोट पिन हुआ",
+  "noteUnpinned": "नोट अनपिन हुआ",
+  "noteDuplicated": "नोट की प्रतिलिपि बनी",
+  "couldNotSaveChanges": "बदलाव सहेजे नहीं जा सके। आपके नोट सुरक्षित हैं।",
+  "noteMoved": "नोट ले जाया गया",
+  "noteLocked": "नोट लॉक हुआ",
+  "noteUnlocked": "नोट अनलॉक हुआ",
+  "noteMovedToTrash": "नोट कचरे में गया",
+  "undo": "पूर्ववत करें",
+  "addTag": "टैग जोड़ें",
+  "tag": "टैग",
+  "unpinNote": "नोट अनपिन करें",
+  "pinNote": "नोट पिन करें",
+  "duplicate": "प्रतिलिपि",
+  "export": "निर्यात",
+  "lock": "लॉक करें",
+  "unlock": "अनलॉक करें",
+  "moveToTrash": "कचरे में ले जाएँ",
+  "thisNoteLocked": "यह नोट लॉक है",
+  "lockedNoteBody": "इसकी सामग्री देखने के लिए अपने डिवाइस बायोमेट्रिक्स या PIN से अनलॉक करें।",
+  "unlockDescription": "इसकी सामग्री देखने के लिए डिवाइस बायोमेट्रिक्स या पिन से अनलॉक करें।",
+  "unlockAction": "अनलॉक करें",
+  "authenticationRequired": "इस नोट को {action} करने के लिए प्रमाणीकरण आवश्यक है",
+  "@authenticationRequired": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "copyTotal": "कुल कॉपी करें",
+  "coffeeHint": "coffee 150.",
+  "backupAndRestore": "बैकअप और बहाली",
+  "backup": "बैकअप",
+  "backupDescription": "हर नोट, फ़ोल्डर, टैग, कस्टम इमोजी और सेटिंग को एक JSON फ़ाइल में कॉपी करें। कचरे के नोट्स भी शामिल हैं।",
+  "backupWarning": "बैकअप एन्क्रिप्टेड नहीं हैं। लॉक्ड नोट्स जैसे हैं वैसे ही सहेजे जाते हैं।",
+  "createBackup": "बैकअप बनाएँ",
+  "restoreFromFile": "फ़ाइल से बहाल करें",
+  "whatIsIncluded": "क्या शामिल है",
+  "includedNotes": "नोट्स, लॉक्ड नोट्स और कचरा सहित",
+  "includedFolders": "फ़ोल्डर, टैग और नोट-टैग लिंक",
+  "includedSettings": "कस्टम इमोजी और सभी ऐप सेटिंग्स",
+  "includedSchema": "संगतता के लिए स्कीमा और ऐप संस्करण",
+  "restoreBackup": "बैकअप बहाल करें",
+  "restoreSummary": "इस फ़ाइल में {notes} नोट और {folders} फ़ोल्डर हैं, {date} को निर्यात किए गए।",
+  "@restoreSummary": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mergeDescription": "मर्ज आपके मौजूदा नोट्स रखता है और बैकअप जोड़ता है। रिप्लेस पहले सब कुछ हटाता है।",
+  "merge": "मर्ज करें",
+  "replace": "बदलें",
+  "restoring": "बैकअप बहाल हो रहा है।",
+  "restoreComplete": "बहाली पूरी",
+  "restoredSummary": "{notes} नोट और {folders} फ़ोल्डर बहाल हुए।",
+  "@restoredSummary": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      }
+    }
+  },
+  "backupReady": "बैकअप तैयार: {notes} नोट, {folders} फ़ोल्डर।",
+  "@backupReady": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      }
+    }
+  },
+  "backupFailed": "बैकअप विफल",
+  "couldNotOpenFile": "फ़ाइल नहीं खुल सकी",
+  "cannotRestore": "यह फ़ाइल बहाल नहीं हो सकती",
+  "restoreFailed": "बहाली विफल",
+  "backupSubject": "NoteCalc बैकअप",
+  "backupFileLabel": "NoteCalc बैकअप",
+  "emojiDictionary": "इमोजी शब्दकोश",
+  "tryIt": "आज़माएँ",
+  "typeLineToPreview": "पूर्वावलोकन के लिए एक पंक्ति लिखें",
+  "customEntries": "कस्टम प्रविष्टियाँ",
+  "add": "जोड़ें",
+  "noCustomEntries": "अभी कोई कस्टम प्रविष्टि नहीं। किसी शब्द को अपनी इमोजी देने के लिए जोड़ें।",
+  "customOverride": "कस्टम ओवरराइड",
+  "resetCustomEntries": "कस्टम प्रविष्टियाँ रीसेट करें",
+  "builtInKeywords": "अंतर्निहित शब्द",
+  "searchKeywordsHint": "शब्द या इमोजी खोजें",
+  "customEntriesWin": "कस्टम प्रविष्टियाँ हमेशा अंतर्निहित से प्राथमिकता लेती हैं।",
+  "newCustomEntry": "नई कस्टम प्रविष्टि",
+  "editCustomEntry": "कस्टम प्रविष्टि संपादित करें",
+  "deleteCustomEntryTitle": "कस्टम प्रविष्टि हटाएँ?",
+  "deleteCustomEntryBody": "\"{keyword}\" अंतर्निहित इमोजी पर लौटेगा, यदि कोई हो।",
+  "@deleteCustomEntryBody": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "customEntryDeleted": "कस्टम प्रविष्टि हटी",
+  "keywordExists": "शब्द \"{keyword}\" पहले से मौजूद है",
+  "@keywordExists": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "customEntryAdded": "कस्टम प्रविष्टि जोड़ी गई",
+  "customEntryUpdated": "कस्टम प्रविष्टि अपडेट हुई",
+  "resetCustomEntriesTitle": "कस्टम प्रविष्टियाँ रीसेट करें?",
+  "resetCustomEntriesBody": "हर कस्टम शब्द मैपिंग हट जाएगी। अंतर्निहित रहेंगे।",
+  "reset": "रीसेट",
+  "customEntriesReset": "कस्टम प्रविष्टियाँ रीसेट हुईं",
+  "keywordHint": "शब्द (जैसे chai)",
+  "addEntry": "प्रविष्टि जोड़ें",
+  "overridden": "ओवरराइड",
+  "exportNote": "नोट निर्यात करें",
+  "exportNoteSubtitle": "\"{title}\" की प्रतिलिपि साझा करें",
+  "@exportNoteSubtitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "shareAsText": "टेक्स्ट के रूप में साझा करें",
+  "shareAsTextSubtitle": "इमोजी, टेक्स्ट और राशि कुल सहित",
+  "exportPdf": "PDF के रूप में निर्यात करें",
+  "exportPdfSubtitle": "ऐप फ़ॉन्ट सहित साफ़ तालिका",
+  "exportImage": "छवि के रूप में निर्यात करें",
+  "exportImageSubtitle": "3x PNG के रूप में सहेजा गया थीम कार्ड",
+  "exportCsv": "CSV के रूप में निर्यात करें",
+  "exportCsvSubtitle": "प्रति पंक्ति एक पंक्ति और कुल पंक्ति",
+  "exportFailed": "निर्यात विफल: {error}",
+  "@exportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shareImageFailed": "छवि साझा नहीं हो सकी: {error}",
+  "@shareImageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "preparing": "तैयार हो रहा है।",
+  "shareImage": "छवि साझा करें",
+  "madeWithNoteCalc": "NoteCalc के साथ बनाया",
+  "setupScreenLock": "स्क्रीन लॉक सेट करें",
+  "setupScreenLockBody": "निजी नोट्स आपके डिवाइस बायोमेट्रिक्स या पिन, पैटर्न या पासकोड से सुरक्षित हैं। इस डिवाइस में अभी सुरक्षित स्क्रीन लॉक नहीं है।",
+  "setupScreenLockHint": "सिस्टम सेटिंग्स में सेट करें, फिर कोशिश करें।",
+  "notNow": "अभी नहीं",
+  "openSettings": "सेटिंग्स खोलें",
+  "openDeviceSettingsMessage": "अपनी डिवाइस सेटिंग्स खोलें और पिन, पैटर्न या पासवर्ड सेट करें।",
+  "justNow": "अभी",
+  "minutesAgo": "{minutes} मिनट पहले",
+  "@minutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{hours} घंटे पहले",
+  "@hoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "yesterday": "कल",
+  "daysAgo": "{days} दिन पहले",
+  "@daysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "weeksAgo": "{weeks} सप्ताह पहले",
+  "@weeksAgo": {
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
+  "emojiLabel": "इमोजी {emoji}",
+  "@emojiLabel": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "amountLabel": "राशि {amount}",
+  "@amountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "totalLabel": "कुल {total}",
+  "@totalLabel": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "lockedNoteLabel": "लॉक्ड नोट",
+  "moreLines": "+{count} और {count, plural, =1{पंक्ति} other{पंक्तियाँ}}",
+  "@moreLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

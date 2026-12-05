@@ -256,6 +256,17 @@ abstract final class AppTypeScale {
   static Color? _color(BuildContext? context, Color? color) =>
       color ?? (context == null ? null : Theme.of(context).colorScheme.onSurface);
 
+  /// Respects Android's bold-text accessibility setting by bumping the
+  /// requested weight when a context is available.
+  static FontWeight _weight(BuildContext? context, FontWeight weight) {
+    if (context == null) return weight;
+    if (MediaQuery.maybeBoldTextOf(context) != true) return weight;
+    final current = FontWeight.values.indexOf(weight);
+    final base = current < 0 ? 3 : current; // default to w400
+    final bumped = (base + 2).clamp(0, FontWeight.values.length - 1);
+    return FontWeight.values[bumped];
+  }
+
   static TextStyle display({
     BuildContext? context,
     double fontSize = 26,
@@ -267,7 +278,7 @@ abstract final class AppTypeScale {
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
-        fontWeight: fontWeight,
+        fontWeight: _weight(context, fontWeight),
         color: _color(context, color),
         letterSpacing: letterSpacing,
         height: height,
@@ -284,7 +295,7 @@ abstract final class AppTypeScale {
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
-        fontWeight: fontWeight,
+        fontWeight: _weight(context, fontWeight),
         color: _color(context, color),
         letterSpacing: letterSpacing,
         height: height,
@@ -301,7 +312,7 @@ abstract final class AppTypeScale {
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
-        fontWeight: fontWeight,
+        fontWeight: _weight(context, fontWeight),
         color: _color(context, color),
         letterSpacing: letterSpacing,
         height: height,
@@ -318,7 +329,7 @@ abstract final class AppTypeScale {
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
-        fontWeight: fontWeight,
+        fontWeight: _weight(context, fontWeight),
         color: _color(context, color),
         letterSpacing: letterSpacing,
         height: height,
@@ -335,7 +346,7 @@ abstract final class AppTypeScale {
       TextStyle(
         fontFamily: _family,
         fontSize: fontSize,
-        fontWeight: fontWeight,
+        fontWeight: _weight(context, fontWeight),
         color: _color(context, color),
         fontFeatures: const [FontFeature.tabularFigures()],
         letterSpacing: -0.02,

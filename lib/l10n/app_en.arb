@@ -1,0 +1,406 @@
+﻿{
+  "@@locale": "en",
+  "appTitle": "NoteCalc",
+  "notes": "Notes",
+  "search": "Search",
+  "folders": "Folders",
+  "settings": "Settings",
+  "trash": "Trash",
+  "newNote": "New note",
+  "newAction": "New",
+  "newFolder": "New folder",
+  "all": "All",
+  "allTags": "All tags",
+  "unfiled": "Unfiled",
+  "untitled": "Untitled",
+  "cancel": "Cancel",
+  "save": "Save",
+  "done": "Done",
+  "close": "Close",
+  "edit": "Edit",
+  "delete": "Delete",
+  "retry": "Try again",
+  "closeSelection": "Close selection",
+  "selectAll": "Select all",
+  "moveToFolder": "Move to folder",
+  "pin": "Pin",
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesCount": "{count, plural, =0{No notes} =1{1 note} other{{count} notes}}",
+  "@notesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resultsCount": "{count, plural, =0{No results} =1{1 result} other{{count} results}}",
+  "@resultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lineCount": "{count, plural, =1{1 line} other{{count} lines}}",
+  "@lineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysLeft": "{days} {days, plural, =1{day} other{days}} left",
+  "@daysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "searchNotesHint": "Search notes.",
+  "recentSearches": "Recent searches",
+  "recentSearchesEmpty": "Your recent searches will appear here.",
+  "noResultsTitle": "No results found",
+  "noResultsBody": "Try a different word, or check your spelling.",
+  "clearSearch": "Clear search",
+  "searchAgainFor": "Search again for {query}",
+  "@searchAgainFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "somethingWentWrongTitle": "Something went wrong",
+  "somethingWentWrongBody": "Your notes are safe. Close this screen and try again.",
+  "databaseErrorMessage": "Could not load your notes. Your notes are safe, please try again.",
+  "noFoldersTitle": "No folders yet",
+  "noFoldersBody": "Organise your notes into folders to keep things tidy.",
+  "createFirstFolder": "Create first folder",
+  "folderName": "Folder name",
+  "emoji": "Emoji",
+  "chooseEmoji": "Choose emoji",
+  "colour": "Colour",
+  "createFolder": "Create folder",
+  "editFolder": "Edit folder",
+  "deleteFolderTitle": "Delete folder?",
+  "deleteFolderBody": "Delete \"{name}\"? This cannot be undone.",
+  "@deleteFolderBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteFolderWithNotesBody": "\"{name}\" has {count, plural, =1{1 note} other{{count} notes}}. They will be moved to Unfiled.",
+  "@deleteFolderWithNotesBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashEmptyTitle": "Trash is empty",
+  "trashEmptyBody": "Deleted notes stay here for 30 days before they go away.",
+  "noteRestored": "Note restored",
+  "deleteForever": "Delete forever",
+  "deleteForeverTitle": "Delete forever?",
+  "deleteForeverBody": "This note cannot be recovered after it is deleted.",
+  "emptyTrash": "Empty trash",
+  "emptyTrashTitle": "Empty trash?",
+  "emptyTrashBody": "Every note in the trash will be deleted forever.",
+  "trashEmptied": "Trash emptied",
+  "deletedToday": "Deleted today - purges soon",
+  "restore": "Restore",
+  "appearance": "Appearance",
+  "theme": "Theme",
+  "light": "Light",
+  "dark": "Dark",
+  "system": "System",
+  "pureBlackDark": "Pure black dark mode",
+  "pureBlackDarkSubtitle": "True-black background when dark theme is active",
+  "security": "Security",
+  "autoLockPrivateNotes": "Auto-lock private notes",
+  "autoLockPrivateNotesSubtitle": "Close an open locked note after you leave the app",
+  "notesSection": "Notes",
+  "sortNotesBy": "Sort notes by",
+  "sortDirection": "Sort direction",
+  "defaultFolder": "Default folder for new notes",
+  "defaultFolderTitle": "Default folder",
+  "none": "None",
+  "newNotesUnfiled": "New notes stay unfiled",
+  "formatting": "Formatting",
+  "currency": "Currency symbol",
+  "numberGrouping": "Number grouping",
+  "indian": "Indian",
+  "international": "International",
+  "data": "Data",
+  "backupRestore": "Backup & restore",
+  "about": "About",
+  "version": "Version",
+  "offline": "Works fully offline. No account required.",
+  "comingSoon": "Coming soon",
+  "immediately": "Immediately",
+  "after30Seconds": "After 30 seconds",
+  "after2Minutes": "After 2 minutes",
+  "recommended": "Recommended",
+  "lastModified": "Last modified",
+  "dateCreated": "Date created",
+  "titleSort": "Title",
+  "sortAscending": "Ascending",
+  "sortDescending": "Descending",
+  "lockImmediatelySubtitle": "Lock as soon as the app is backgrounded",
+  "total": "Total",
+  "amountCopied": "Amount copied",
+  "totalCopied": "Total copied",
+  "notePinned": "Note pinned",
+  "noteUnpinned": "Note unpinned",
+  "noteDuplicated": "Note duplicated",
+  "couldNotSaveChanges": "Could not save changes. Your notes are safe.",
+  "noteMoved": "Note moved",
+  "noteLocked": "Note locked",
+  "noteUnlocked": "Note unlocked",
+  "noteMovedToTrash": "Note moved to trash",
+  "undo": "Undo",
+  "addTag": "Add tag",
+  "tag": "Tag",
+  "unpinNote": "Unpin note",
+  "pinNote": "Pin note",
+  "duplicate": "Duplicate",
+  "export": "Export",
+  "lock": "Lock",
+  "unlock": "Unlock",
+  "moveToTrash": "Move to trash",
+  "thisNoteLocked": "This note is locked",
+  "lockedNoteBody": "Unlock with your device biometrics or PIN to view its contents.",
+  "unlockDescription": "Unlock with your device biometrics or PIN to view its contents.",
+  "unlockAction": "Unlock",
+  "authenticationRequired": "Authentication required to {action} this note",
+  "@authenticationRequired": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "copyTotal": "Copy total",
+  "coffeeHint": "coffee 150.",
+  "backupAndRestore": "Backup & restore",
+  "backup": "Backup",
+  "backupDescription": "Copy every note, folder, tag, custom emoji and setting into a single JSON file. Trashed notes are included.",
+  "backupWarning": "Backups are not encrypted. Locked notes are stored as-is.",
+  "createBackup": "Create backup",
+  "restoreFromFile": "Restore from file",
+  "whatIsIncluded": "What is included",
+  "includedNotes": "Notes, including locked notes and the trash",
+  "includedFolders": "Folders, tags and note-tag links",
+  "includedSettings": "Custom emoji and all app settings",
+  "includedSchema": "Schema version and app version, for compatibility",
+  "restoreBackup": "Restore backup",
+  "restoreSummary": "This file has {notes} notes and {folders} folders, exported {date}.",
+  "@restoreSummary": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "mergeDescription": "Merge keeps your current notes and adds the backup. Replace deletes everything first.",
+  "merge": "Merge",
+  "replace": "Replace",
+  "restoring": "Restoring backup.",
+  "restoreComplete": "Restore complete",
+  "restoredSummary": "{notes} notes and {folders} folders restored.",
+  "@restoredSummary": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      }
+    }
+  },
+  "backupReady": "Backup ready: {notes} notes, {folders} folders.",
+  "@backupReady": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "folders": {
+        "type": "int"
+      }
+    }
+  },
+  "backupFailed": "Backup failed",
+  "couldNotOpenFile": "Could not open the file",
+  "cannotRestore": "Cannot restore this file",
+  "restoreFailed": "Restore failed",
+  "backupSubject": "NoteCalc backup",
+  "backupFileLabel": "NoteCalc backup",
+  "emojiDictionary": "Emoji dictionary",
+  "tryIt": "Try it",
+  "typeLineToPreview": "Type a line to preview it",
+  "customEntries": "Custom entries",
+  "add": "Add",
+  "noCustomEntries": "No custom entries yet. Add a keyword to give it your own emoji.",
+  "customOverride": "Custom override",
+  "resetCustomEntries": "Reset custom entries",
+  "builtInKeywords": "Built-in keywords",
+  "searchKeywordsHint": "Search keywords or emoji",
+  "customEntriesWin": "Custom entries always win over built-ins.",
+  "newCustomEntry": "New custom entry",
+  "editCustomEntry": "Edit custom entry",
+  "deleteCustomEntryTitle": "Delete custom entry?",
+  "deleteCustomEntryBody": "\"{keyword}\" will fall back to its built-in emoji, if it has one.",
+  "@deleteCustomEntryBody": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "customEntryDeleted": "Custom entry deleted",
+  "keywordExists": "Keyword \"{keyword}\" already exists",
+  "@keywordExists": {
+    "placeholders": {
+      "keyword": {
+        "type": "String"
+      }
+    }
+  },
+  "customEntryAdded": "Custom entry added",
+  "customEntryUpdated": "Custom entry updated",
+  "resetCustomEntriesTitle": "Reset custom entries?",
+  "resetCustomEntriesBody": "Every custom keyword mapping will be removed. Built-ins stay.",
+  "reset": "Reset",
+  "customEntriesReset": "Custom entries reset",
+  "keywordHint": "Keyword (e.g. chai)",
+  "addEntry": "Add entry",
+  "overridden": "Overridden",
+  "exportNote": "Export note",
+  "exportNoteSubtitle": "Share a copy of \"{title}\"",
+  "@exportNoteSubtitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "shareAsText": "Share as text",
+  "shareAsTextSubtitle": "Emoji, text and amounts with the total",
+  "exportPdf": "Export as PDF",
+  "exportPdfSubtitle": "A clean table with the app fonts embedded",
+  "exportImage": "Export as image",
+  "exportImageSubtitle": "A themed card saved as a 3x PNG",
+  "exportCsv": "Export as CSV",
+  "exportCsvSubtitle": "One row per line plus a total row",
+  "exportFailed": "Export failed: {error}",
+  "@exportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shareImageFailed": "Could not share the image: {error}",
+  "@shareImageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "preparing": "Preparing.",
+  "shareImage": "Share image",
+  "madeWithNoteCalc": "Made with NoteCalc",
+  "setupScreenLock": "Set up a screen lock",
+  "setupScreenLockBody": "Private notes are protected by your device biometrics or PIN, pattern or passcode. This device has no secure screen lock yet.",
+  "setupScreenLockHint": "Set one up in system settings, then try again.",
+  "notNow": "Not now",
+  "openSettings": "Open settings",
+  "openDeviceSettingsMessage": "Open your device settings and set a PIN, pattern or password.",
+  "justNow": "just now",
+  "minutesAgo": "{minutes}m ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{hours}h ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "yesterday": "Yesterday",
+  "daysAgo": "{days}d ago",
+  "@daysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "weeksAgo": "{weeks}w ago",
+  "@weeksAgo": {
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
+  "emojiLabel": "Emoji {emoji}",
+  "@emojiLabel": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "amountLabel": "Amount {amount}",
+  "@amountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "totalLabel": "Total {total}",
+  "@totalLabel": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "lockedNoteLabel": "Locked note",
+  "moreLines": "+{count} more {count, plural, =1{line} other{lines}}",
+  "@moreLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

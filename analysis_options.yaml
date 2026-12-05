@@ -16,6 +16,7 @@ analyzer:
     - ios/**
     - scripts/**
     - lib/**/*.g.dart
+    - lib/l10n/generated/**
   # deprecated_member_use is no longer ignored: migrated to package:material_ui.
 
 linter:

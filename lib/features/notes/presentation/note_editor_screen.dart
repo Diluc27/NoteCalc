@@ -10,6 +10,8 @@ import '../../../core/parsing/line_emoji.dart';
 import '../../../core/parsing/note_parser.dart';
 import '../../../core/theme/tokens/app_design_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/app_logger.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/widgets/amount_text.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_snack_bar.dart';
@@ -30,6 +32,11 @@ import '../../settings/providers/settings_providers.dart';
 import '../providers/notes_providers.dart';
 import 'widgets/tag_picker_sheet.dart';
 
+
+AppLocalizations _l10n(BuildContext context) {
+  return Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+      lookupAppLocalizations(const Locale('en'));
+}
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({super.key, required this.noteId});
   final int noteId;
@@ -59,6 +66,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
 
   Timer? _saveTimer;
   Timer? _totalTimer;
+  bool _dirty = false;
 
   // ── Lifecycle ────────────────────────────────────────────────────────────
   @override
@@ -177,6 +185,17 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Flush autosave immediately on lifecycle transitions so no keystroke is
+    // lost when the app is backgrounded or the activity is paused.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      if (!_authenticating && _loaded && !_locked) {
+        unawaited(flushPendingSave());
+      }
+    }
+
     // Ignore the lifecycle churn caused by the system authentication prompt.
     if (_authenticating || !(_note?.isLocked ?? false)) return;
 
@@ -230,7 +249,19 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     if (_secureWindowApplied) {
       unawaited(_lockPlatform.setSecure(false));
     }
+    // Best-effort flush: cancel the debounce and write immediately so a
+    // system back / route pop does not lose the last keystroke.
     _saveTimer?.cancel();
+    _saveTimer = null;
+    if (_dirty && _loaded) {
+      _dirty = false;
+      unawaited(ref.read(notesRepositoryProvider).updateNote(
+            id: widget.noteId,
+            title: _titleController.text,
+            content: _lines.join('\n'),
+            total: _total,
+          ));
+    }
     _totalTimer?.cancel();
     _titleController.dispose();
     _disposeLineControllers();
@@ -318,24 +349,48 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
   }
 
   void _scheduleSave() {
+    _dirty = true;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 500), _save);
   }
 
   Future<void> _save() async {
-    await ref.read(notesRepositoryProvider).updateNote(
-          id: widget.noteId,
-          title: _titleController.text,
-          content: _lines.join('\n'),
-          total: _total,
+    if (!_loaded) return;
+    _dirty = false;
+    try {
+      await ref.read(notesRepositoryProvider).updateNote(
+            id: widget.noteId,
+            title: _titleController.text,
+            content: _lines.join('\n'),
+            total: _total,
+          );
+    } catch (e, st) {
+      AppLogger.error('notes.save', e, st);
+      _dirty = true; // allow retry on next change/flush
+      if (mounted) {
+        final l10n = _l10n(context);
+        AppSnackBar.show(
+          context,
+          message: l10n.couldNotSaveChanges,
+          icon: Icons.error_outline_rounded,
         );
+      }
+    }
+  }
+
+  /// Flushes a pending autosave immediately. Safe to call from lifecycle
+  /// transitions and dispose; no-ops when nothing is dirty.
+  Future<void> flushPendingSave() async {
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    if (!_dirty || !_loaded) return;
+    await _save();
   }
 
   // ── Menu actions ──────────────────────────────────────────────────────────
 
   Future<void> _saveNow() async {
-    _saveTimer?.cancel();
-    await _save();
+    await flushPendingSave();
   }
 
   Future<void> _togglePin() async {
@@ -345,9 +400,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     await repo.updateNote(id: widget.noteId, isPinned: pinned);
     if (!mounted) return;
     setState(() => _note = _note?.copyWith(isPinned: pinned));
+    final l10n = _l10n(context);
     AppSnackBar.show(
       context,
-      message: pinned ? 'Note pinned' : 'Note unpinned',
+      message: pinned ? l10n.notePinned : l10n.noteUnpinned,
       icon: Icons.push_pin_rounded,
     );
   }
@@ -362,7 +418,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     if (!mounted) return;
     AppSnackBar.show(
       context,
-      message: 'Note duplicated',
+      message: _l10n(context).noteDuplicated,
       icon: Icons.copy_rounded,
     );
   }
@@ -501,13 +557,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
   Future<void> _copyTotal() async {
     AppHaptics.selection(context);
     await Clipboard.setData(ClipboardData(text: formatAmount(_total)));
-    if (mounted) AppSnackBar.show(context, message: 'Total copied');
+    if (mounted) {
+      AppSnackBar.show(
+        context,
+        message: _l10n(context).totalCopied,
+      );
+    }
   }
 
   Future<void> _copyLineAmount(double amount) async {
     AppHaptics.selection(context);
     await Clipboard.setData(ClipboardData(text: formatAmount(amount)));
-    if (mounted) AppSnackBar.show(context, message: 'Amount copied');
+    if (mounted) {
+      AppSnackBar.show(
+        context,
+        message: _l10n(context).amountCopied,
+      );
+    }
   }
 
   Future<void> _chooseLineEmoji(int index) async {
@@ -531,8 +597,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
 
   /// Closes the editor whether it is a pushed route or an OpenContainer
   /// (container transform) route.
-  void _close() {
-    Navigator.of(context).maybePop();
+  Future<void> _close() async {
+    await flushPendingSave();
+    if (mounted) {
+      Navigator.of(context).maybePop();
+    }
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -682,6 +751,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
       appBar: AppBar(
         leading: PressableScale(
           child: IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
             onPressed: _close,
           ),
@@ -710,14 +780,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'This note is locked',
+                  _l10n(context).thisNoteLocked,
                   textAlign: TextAlign.center,
                   style: AppTypeScale.title(context: context, fontSize: 19),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Unlock with your device biometrics or PIN to view its '
-                  'contents.',
+                  _l10n(context).lockedNoteBody,
                   textAlign: TextAlign.center,
                   style: AppTypeScale.body(
                     context: context,
@@ -729,7 +798,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                 FilledButton.icon(
                   onPressed: _retryUnlock,
                   icon: const Icon(Icons.lock_open_rounded, size: 18),
-                  label: const Text('Unlock'),
+                  label: Text(_l10n(context).unlock),
                 ),
               ],
             ),
@@ -761,12 +830,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
     return AppBar(
       leading: PressableScale(
         child: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
-          onPressed: () async {
-            _saveTimer?.cancel();
-            await _save();
-            if (mounted) _close();
-          },
+          onPressed: _close,
         ),
       ),
       actions: [
@@ -1098,7 +1164,7 @@ class _TotalBar extends StatelessWidget {
                 PressableScale(
                   child: IconButton(
                     onPressed: onCopy,
-                    tooltip: 'Copy total',
+                    tooltip: _l10n(context).copyTotal,
                     style: IconButton.styleFrom(
                       backgroundColor: t.surfaceSunken,
                       foregroundColor: t.accent,
@@ -1118,7 +1184,7 @@ class _TotalBar extends StatelessWidget {
   }
 
   Widget _label(BuildContext context, AppDesignTokens t) => Text(
-        'Total',
+        _l10n(context).total,
         style: AppTypeScale.label(
           context: context,
           fontSize: 11.5,
@@ -1128,7 +1194,7 @@ class _TotalBar extends StatelessWidget {
       );
 
   Widget _lineCount(BuildContext context, AppDesignTokens t) => Text(
-        '$lineCount ${lineCount == 1 ? 'line' : 'lines'}',
+        _l10n(context).lineCount(lineCount),
         style: AppTypeScale.body(
           context: context,
           fontSize: 12.5,
@@ -1168,13 +1234,20 @@ class _AnimatedTotal extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: child,
           ),
-          child: AmountText(
-            value,
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: t.accent,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          child: Semantics(
+            liveRegion: true,
+            container: true,
+            label: _l10n(context).totalLabel(formatAmount(value)),
+            child: ExcludeSemantics(
+              child: AmountText(
+                value,
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: t.accent,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         );
       },

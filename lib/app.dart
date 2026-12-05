@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'core/animations/motion.dart';
 import 'core/animations/page_transitions.dart';
 import 'core/theme/app_theme.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'features/backup/presentation/backup_screen.dart';
 import 'features/emoji/presentation/emoji_dictionary_screen.dart';
 import 'features/folders/presentation/folders_screen.dart';
@@ -119,7 +120,7 @@ class NoteCalcApp extends ConsumerWidget {
     final hapticsEnabled = ref.watch(hapticsEnabledProvider);
 
     return MaterialApp.router(
-      title: 'NoteCalc',
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: AppTheme.light,
@@ -129,6 +130,8 @@ class NoteCalcApp extends ConsumerWidget {
           reduceMotionOverride ? Duration.zero : AppMotion.base,
       themeAnimationCurve: AppMotion.easeInOutCubicEmphasized,
       routerConfig: _router,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) {
         final media = MediaQuery.of(context);
         final reduceMotion = media.disableAnimations || reduceMotionOverride;
