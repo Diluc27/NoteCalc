@@ -1,0 +1,15 @@
+﻿# Native splash configuration. Matches the Flutter splash (SplashScreen uses
+# AppDesignTokens surfaceSunken). Native files are already aligned manually;
+# do NOT regenerate blindly because android LaunchTheme must keep the
+# Theme.AppCompat.DayNight.NoActionBar parent required by local_auth (Phase 10).
+# If regenerated, restore the AppCompat parent in values/styles.xml and
+# values-night/styles.xml.
+flutter_native_splash:
+  color: "#F1F2EC"
+  color_dark: "#1B1A16"
+  android_12:
+    color: "#F1F2EC"
+    color_dark: "#1B1A16"
+  ios: true
+  android: true
+  web: false

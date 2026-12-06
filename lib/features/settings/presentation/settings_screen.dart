@@ -419,6 +419,37 @@ class SettingsScreen extends ConsumerWidget {
                       applicationVersion: version,
                     ),
                   ),
+                  Divider(height: 1, color: t.outline),
+                  AppListTile(
+                    icon: Icons.shield_outlined,
+                    title: 'Privacy',
+                    subtitle:
+                        'Everything is stored on your device. Nothing is sent anywhere. No account, no tracking, no ads.',
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Privacy'),
+                        content: const SingleChildScrollView(
+                          child: Text(
+                            'NoteCalc is a private, offline notes and calculator app.\n\n'
+                            '• On-device storage only. Your notes, folders, tags, emoji mappings, settings, and backups are stored on your device.\n\n'
+                            '• No account required. NoteCalc does not require sign-in or registration.\n\n'
+                            '• No data collection. NoteCalc does not collect, transmit, sell, or share personal data.\n\n'
+                            '• No tracking or analytics. No advertising SDKs, analytics, or third-party trackers.\n\n'
+                            '• No network features. The app works fully offline and does not send your content anywhere.\n\n'
+                            '• Permissions are used only for features you invoke (microphone for voice input, camera/photos for bill scan, device credential/biometric for note lock).\n\n'
+                            'If you export or share a note or backup, that file is handled by the app you choose and is under your control.',
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            child: const Text('Close'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
