@@ -1,4 +1,6 @@
-﻿import 'package:flutter_test/flutter_test.dart';
+﻿import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:notecalc/main.dart' as app;
@@ -15,6 +17,15 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('happy path: create, edit, search, delete, restore', (tester) async {
+    final originalOnError = FlutterError.onError;
+    final originalPlatformOnError = PlatformDispatcher.instance.onError;
+    final originalErrorWidgetBuilder = ErrorWidget.builder;
+    addTearDown(() {
+      FlutterError.onError = originalOnError;
+      PlatformDispatcher.instance.onError = originalPlatformOnError;
+      ErrorWidget.builder = originalErrorWidgetBuilder;
+    });
+
     app.main();
 
     // Let the splash animation/timer finish and the notes list settle.
@@ -60,14 +71,11 @@ void main() {
       await _pumpFor(tester, const Duration(milliseconds: 300));
     }
 
-    // Go back to list.
-    final back = find.byTooltip('Back');
-    if (back.evaluate().isNotEmpty) {
-      await tester.tap(back);
-    } else {
-      await tester.pageBack();
-    }
-    await _pumpFor(tester, const Duration(seconds: 1));
+    // Go back to list via Editor's custom back arrow button.
+    final back = find.byIcon(Icons.arrow_back_ios_new_rounded);
+    expect(back, findsOneWidget);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
     await _pumpUntilFound(tester, find.text('New note'),
         timeout: const Duration(seconds: 10));
 
@@ -86,14 +94,11 @@ void main() {
       await _pumpFor(tester, const Duration(milliseconds: 600));
       expect(find.textContaining('Groceries'), findsWidgets);
 
-      // Return to list.
-      final backFromSearch = find.byTooltip('Back');
-      if (backFromSearch.evaluate().isNotEmpty) {
-        await tester.tap(backFromSearch);
-      } else {
-        await tester.pageBack();
-      }
-      await _pumpFor(tester, const Duration(milliseconds: 800));
+      // Return to list via Search screen's Cancel button.
+      final cancelSearch = find.text('Cancel');
+      expect(cancelSearch, findsOneWidget);
+      await tester.tap(cancelSearch);
+      await tester.pumpAndSettle();
     }
 
     // Delete the note via swipe if present.
