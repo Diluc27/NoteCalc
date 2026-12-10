@@ -35,10 +35,14 @@ void main() {
 
     // Create a note.
     await tester.tap(find.text('New note'));
-    await _pumpFor(tester, const Duration(milliseconds: 500));
+    await _pumpUntilFound(tester, find.text('Blank note'),
+        timeout: const Duration(seconds: 10));
+    await tester.pumpAndSettle();
     expect(find.text('Blank note'), findsOneWidget);
     await tester.tap(find.text('Blank note'));
-    await _pumpFor(tester, const Duration(seconds: 1));
+    await _pumpUntilFound(tester, find.byType(TextField),
+        timeout: const Duration(seconds: 20));
+    await tester.pumpAndSettle();
 
     // Editor opened: enter a title.
     final titleField = find.byType(TextField).first;
@@ -86,7 +90,9 @@ void main() {
     final searchButton = find.byIcon(Icons.search_rounded);
     if (searchButton.evaluate().isNotEmpty) {
       await tester.tap(searchButton.first);
-      await _pumpFor(tester, const Duration(milliseconds: 600));
+      await _pumpUntilFound(tester, find.byType(TextField),
+          timeout: const Duration(seconds: 10));
+      await tester.pumpAndSettle();
       final searchField = find.byType(TextField).first;
       await tester.tap(searchField);
       await tester.pump();
